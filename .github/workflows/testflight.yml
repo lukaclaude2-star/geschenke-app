@@ -28,10 +28,13 @@ jobs:
         working-directory: ios
     env:
       VERSION: ${{ inputs.version || '1.0' }}
-      KEY_PATH: ${{ runner.temp }}/AuthKey.p8
-      ARCHIVE: ${{ runner.temp }}/Copperlid.xcarchive
     steps:
       - uses: actions/checkout@v4
+
+      - name: Pfade festlegen
+        run: |
+          echo "KEY_PATH=$RUNNER_TEMP/AuthKey.p8" >> "$GITHUB_ENV"
+          echo "ARCHIVE=$RUNNER_TEMP/Copperlid.xcarchive" >> "$GITHUB_ENV"
 
       - name: Xcode 26 wählen
         run: |
