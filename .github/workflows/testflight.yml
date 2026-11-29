@@ -1,0 +1,112 @@
+name: TestFlight hochladen
+
+# Signiert ohne Mac: Xcode holt Zertifikat und Profil selbst über den API-Schlüssel
+# (Cloud-Signing, Schlüssel-Rolle Admin) und lädt den Build direkt zu App Store Connect.
+# Öffentliches Repo: keine .ipa als Artifact, die enthält den App-Token.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versionsnummer im Store (muss zur Version in App Store Connect passen)"
+        default: "1.0"
+
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    runs-on: macos-15
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: ios
+    env:
+      VERSION: ${{ inputs.version || '1.0' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pfade festlegen
+        run: |
+          echo "KEY_PATH=$RUNNER_TEMP/AuthKey.p8" >> "$GITHUB_ENV"
+          echo "ARCHIVE=$RUNNER_TEMP/Copperlid.xcarchive" >> "$GITHUB_ENV"
+
+      - name: Xcode 26 wählen
+        run: |
+          neuestes=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -n "$neuestes" ]; then sudo xcode-select -s "$neuestes"; fi
+          xcodebuild -version
+
+      - name: Projekt erzeugen
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Impressum eintragen
+        env:
+          IMPRESSUM_JSON: ${{ secrets.IMPRESSUM_JSON }}
+        run: |
+          python3 - <<'EOF'
+          import json, os, sys
+          pfad = "../rechtliches/rechtliches.json"
+          texte = json.load(open(pfad, encoding="utf-8"))
+          echte = json.loads(os.environ.get("IMPRESSUM_JSON") or "{}")
+          texte["angaben"].update({k: v for k, v in echte.items() if k in texte["angaben"]})
+          offen = [k for k, v in texte["angaben"].items() if v.startswith("[") and v.endswith("]")]
+          if offen:
+              sys.exit(f"Impressum unvollständig, Secret IMPRESSUM_JSON prüfen: {offen}")
+          json.dump(texte, open(pfad, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+          EOF
+
+      - name: API-Schlüssel ablegen
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: printf '%s' "$ASC_KEY_P8" > "$KEY_PATH"
+
+      - name: Archiv bauen und signieren
+        env:
+          APP_TOKEN: ${{ secrets.APP_TOKEN }}
+        run: |
+          xcodebuild -project Geschenke.xcodeproj -scheme Geschenke \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$ARCHIVE" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY_PATH" \
+            -authenticationKeyID "${{ secrets.ASC_KEY_ID }}" \
+            -authenticationKeyIssuerID "${{ secrets.ASC_ISSUER_ID }}" \
+            DEVELOPMENT_TEAM="${{ secrets.APPLE_TEAM_ID }}" CODE_SIGN_STYLE=Automatic \
+            APP_TOKEN="$APP_TOKEN" \
+            MARKETING_VERSION="$VERSION" \
+            CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+            archive 2>&1 | grep -E "error:|warning: .*(Geschenke|[Ss]ign|[Pp]rovision)|ARCHIVE" || true
+          test -f "$ARCHIVE/Products/Applications/Geschenke.app/Geschenke"
+          test -f "$ARCHIVE/Products/Applications/Geschenke.app/PrivacyInfo.xcprivacy"
+
+      - name: Exportieren und zu App Store Connect hochladen
+        run: |
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>${{ secrets.APPLE_TEAM_ID }}</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>uploadSymbols</key><true/>
+          </dict>
+          </plist>
+          EOF
+          xcodebuild -exportArchive -archivePath "$ARCHIVE" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY_PATH" \
+            -authenticationKeyID "${{ secrets.ASC_KEY_ID }}" \
+            -authenticationKeyIssuerID "${{ secrets.ASC_ISSUER_ID }}"
+
+      - name: Schlüssel löschen
+        if: always()
+        run: rm -f "$KEY_PATH"
