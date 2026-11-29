@@ -10,10 +10,6 @@ on:
       version:
         description: "Versionsnummer im Store (muss zur Version in App Store Connect passen)"
         default: "1.0"
-  # Nur zum Ausprobieren auf dem Arbeits-Branch; vor dem Merge entfernen.
-  push:
-    branches: [testflight]
-    paths: [.github/workflows/testflight.yml]
 
 concurrency:
   group: testflight
