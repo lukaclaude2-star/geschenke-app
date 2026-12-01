@@ -18,5 +18,17 @@ def test_katalog_text_ein_produkt_pro_zeile_und_ladbar(tmp_path):
     assert [p.model_dump() for p in lade_alle(str(datei))] == [p.model_dump() for p in ps]
 
 
-def test_katalog_text_leer():
+def test_katalog_text_leer(tmp_path):
     assert json.loads(katalog_text([])) == []
+    datei = tmp_path / "k.json"
+    datei.write_text(katalog_text([]), encoding="utf-8")
+    assert lade_alle(str(datei)) == []
+
+
+def test_lade_alle_liest_auch_anders_formatiertes_json(tmp_path):
+    """Der Server liest katalog.json zeilenweise (Speicher auf Render), andere Formate trotzdem."""
+    ps = [produkt("a"), produkt("b")]
+    for text in (json.dumps([p.model_dump() for p in ps]), json.dumps([p.model_dump() for p in ps], indent=1)):
+        datei = tmp_path / "k.json"
+        datei.write_text(text, encoding="utf-8")
+        assert [p.id for p in lade_alle(str(datei))] == ["a", "b"]
