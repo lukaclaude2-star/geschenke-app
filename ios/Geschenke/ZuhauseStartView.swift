@@ -41,6 +41,7 @@ struct ZuhauseStartView: View {
                 Text(begruessung(stunde: Calendar.current.component(.hour, from: kontext.date)))
                     .font(.titel(.largeTitle))
                     .lineLimit(1).minimumScaleFactor(0.7)
+                    .gepraegt()
             }
             Text("für wen suchst du heute?").font(.zuhause(.subheadline)).foregroundStyle(Look.leise)
         }
@@ -57,9 +58,8 @@ struct ZuhauseStartView: View {
                 Text("Gespräch starten").font(.zuhause(.headline, .fett))
                     .foregroundStyle(Look.aufFokus)
                     .padding(.horizontal, 22).frame(minHeight: 46)
-                    .background(Look.fokus, in: Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(DruckStil())
             .padding(.top, 8)
         }
         .padding(18)
@@ -69,6 +69,8 @@ struct ZuhauseStartView: View {
         .overlay(alignment: .topTrailing) {
             Image("coco-katze").resizable().scaledToFit()
                 .frame(width: 132)
+                // harte Schattenkante: die Katze liegt auf der Karte statt davor zu schweben
+                .shadow(color: Color(hex: 0x0C0703).opacity(Look.palette.hell ? 0.18 : 0.5), radius: 0, y: 3)
                 .offset(x: -12, y: -60)
                 .accessibilityHidden(true)
         }
@@ -78,7 +80,11 @@ struct ZuhauseStartView: View {
     private func anlassZeile(_ anlass: Anlass) -> some View {
         HStack(spacing: 10) {
             Image(anlass.art == .weihnachten ? "coco-kranz" : "coco-stapel")
-                .resizable().scaledToFit().frame(width: 48, height: 48)
+                .resizable().scaledToFit().frame(width: 40, height: 40)
+                .padding(5)
+                // Medaille mit Kante (Variante D)
+                .dick(Circle(), farbe: Look.flaeche, kante: Look.flaecheKante, hoehe: 5)
+                .padding(.bottom, 5)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 Text(tageText(anlass)).font(.zuhause(.headline, .fett))
@@ -114,15 +120,29 @@ struct ZuhauseStartView: View {
                 Text("Noch nichts gemerkt. Was du beim Wischen nach rechts schiebst, landet hier.")
                     .font(.zuhause(.subheadline)).foregroundStyle(Look.leise)
             } else {
-                HStack(alignment: .top, spacing: 10) {
-                    ForEach(zuerst.prefix(3)) { eintrag in
-                        VStack(alignment: .leading, spacing: 3) {
+                // Die Fotos stehen auf einem Regalbrett, die Preise hängen als Schildchen an der Kante
+                VStack(spacing: 0) {
+                    HStack(alignment: .bottom, spacing: 10) {
+                        ForEach(zuerst.prefix(3)) { eintrag in
                             ZuhauseFoto(karte: eintrag.karte, ecken: 10).aspectRatio(1, contentMode: .fit)
-                            Text(eintrag.karte.preisText).font(.zuhause(.caption, .fett)).foregroundStyle(Look.preis)
+                                .frame(maxWidth: .infinity)
                         }
-                        .frame(maxWidth: .infinity)
+                        ForEach(0..<max(0, 3 - liste.count), id: \.self) { _ in Color.clear.frame(maxWidth: .infinity) }
                     }
-                    ForEach(0..<max(0, 3 - liste.count), id: \.self) { _ in Color.clear.frame(maxWidth: .infinity) }
+                    .padding(.horizontal, 8)
+                    RegalBrett()
+                    HStack(spacing: 10) {
+                        ForEach(zuerst.prefix(3)) { eintrag in
+                            Text(eintrag.karte.preisText).font(.zuhause(.caption, .fett)).foregroundStyle(Look.preis)
+                                .padding(.horizontal, 8).padding(.vertical, 2)
+                                .dick(Capsule(), farbe: Look.karte, kante: Look.karteKante, hoehe: 3)
+                                .frame(maxWidth: .infinity)
+                        }
+                        ForEach(0..<max(0, 3 - liste.count), id: \.self) { _ in Color.clear.frame(maxWidth: .infinity) }
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.top, -6)
+                    .padding(.bottom, 3)
                 }
             }
         }
@@ -258,5 +278,18 @@ struct ZuhauseFoto: View {
     private var platzhalter: some View {
         Image(systemName: karte.istIdee ? "lightbulb" : "gift")
             .font(.title2).foregroundStyle(Color(hex: 0x7B5930))
+    }
+}
+
+/// Holzbrett unter „Zuletzt gemerkt“ (Variante D): Fläche mit dunkler Unterkante, kein Verlauf.
+struct RegalBrett: View {
+    var body: some View {
+        let hell = Look.palette.hell
+        RoundedRectangle(cornerRadius: 3)
+            .fill(Color(hex: hell ? 0xB08458 : 0x6E4828))
+            .frame(height: 10)
+            .background(RoundedRectangle(cornerRadius: 3).fill(Color(hex: hell ? 0x7B5930 : 0x3A2414)).offset(y: 4))
+            .padding(.bottom, 4)
+            .accessibilityHidden(true)
     }
 }

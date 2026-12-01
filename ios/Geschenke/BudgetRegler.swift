@@ -7,7 +7,7 @@ struct BudgetRegler: View {
     @Binding var von: Double
     @Binding var bis: Double
     private let stufen = BudgetSkala.stufen
-    private let griff: CGFloat = 28
+    private let griff: CGFloat = 30
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -19,10 +19,16 @@ struct BudgetRegler: View {
                 let breite = max(1, geo.size.width - griff)
                 let iv = BudgetSkala.index(nahe: von), ib = BudgetSkala.index(nahe: bis)
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Look.rand).frame(height: 4)
+                    // Eingedrückte Rille (Variante D)
+                    Capsule().fill(Color(hex: Look.palette.hell ? 0xD9C7A8 : 0x24160B)).frame(height: 10)
+                        .overlay {
+                            Capsule().stroke(Color(hex: 0x0C0602).opacity(Look.palette.hell ? 0.25 : 0.6), lineWidth: 4)
+                                .blur(radius: 2).offset(y: 2)
+                                .clipShape(Capsule())
+                        }
                         .padding(.horizontal, griff / 2)
                     Capsule().fill(Look.akzent)
-                        .frame(width: x(ib, breite) - x(iv, breite), height: 4)
+                        .frame(width: x(ib, breite) - x(iv, breite), height: 10)
                         .offset(x: griff / 2 + x(iv, breite))
                     knopf.offset(x: x(iv, breite))
                         // Liegen beide Griffe rechts übereinander, muss „von“ oben liegen –
@@ -38,7 +44,8 @@ struct BudgetRegler: View {
                 }
                 .coordinateSpace(.named("budget"))
             }
-            .frame(height: griff)
+            // Platz für die Kante unter den Griffen
+            .frame(height: griff + 4)
             HStack {
                 Text("\(Int(BudgetSkala.minimum)) €")
                 Spacer()
@@ -50,11 +57,10 @@ struct BudgetRegler: View {
     }
 
     private var knopf: some View {
-        Circle()
-            .fill(Look.akzent)
-            .overlay(Circle().stroke(Look.aufAkzent, lineWidth: 2))
+        Color.clear
             .frame(width: griff, height: griff)
-            .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
+            .dick(Circle(), farbe: Look.akzent, kante: Look.akzentKante, hoehe: 4)
+            .frame(maxHeight: .infinity, alignment: .top)
     }
 
     private func x(_ i: Int, _ breite: CGFloat) -> CGFloat {

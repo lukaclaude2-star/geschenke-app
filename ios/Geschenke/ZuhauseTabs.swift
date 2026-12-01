@@ -159,9 +159,8 @@ struct ZuhausePersonZeile: View {
 extension View {
     /// Karte im Zuhause-Stil: Kartenfarbe, im Hellen mit feinem Rand (nie Rand und Schatten zugleich).
     func zuhauseKarte(ecken: CGFloat) -> some View {
-        self.background(Look.karte, in: RoundedRectangle(cornerRadius: ecken))
-            .overlay {
-                if Look.palette.hell { RoundedRectangle(cornerRadius: ecken).stroke(Look.rand, lineWidth: 1) }
-            }
+        // Variante D: Kante statt Rand, dazu Fase und weicher Schatten (DESIGN.md 5)
+        self.dick(RoundedRectangle(cornerRadius: ecken), farbe: Look.karte, kante: Look.karteKante,
+                  hoehe: 9, schatten: true)
     }
 }

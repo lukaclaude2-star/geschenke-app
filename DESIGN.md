@@ -31,6 +31,8 @@ Oberfläche und Illustrationsfarben). Werte nie frei erfinden.
   etwas Moosgrün. **Kein Blau, kein reines Weiß, kein reines Schwarz, kein Lila.**
 - Eine Lichtinsel (weicher, warmer Verlauf oben links) ist das einzige erlaubte Leuchten.
   Sie steht für die Lampe im Raum. Sonst keine Verläufe, kein Glow, keine farbigen Schatten.
+  Erlaubt sind seit Variante D (siehe 5) weiche Espresso-Schatten `#0C0602` unter großen
+  Flächen und innere Schatten für eingedrückte Stellen (Fotofach, Budget-Rille).
 - Kontrast für Text mindestens 4,5 (`kontrast()` in `Designs.swift`, Tests im Kern).
 - Kupfer als Schrift oder Symbol auf dem hellen Grund erreicht nur 2,97. In Hell steht
   Akzent-Schrift deshalb in Rotdunkel `#9A3A24` (`Look.akzentText`, auch der Tint der App);
@@ -100,6 +102,20 @@ Oberfläche und Illustrationsfarben). Werte nie frei erfinden.
   reines Weiß entsteht.
 - Leere Zustände (keine Profile, Merkliste leer, Server wacht auf) gehören zum Entwurf.
 - Tippflächen mindestens 44 × 44 pt.
+- **Tiefe, Variante D** (Luka, 01.12.2026: „ich will deine Empfehlung“, Vorschau
+  `.superpowers/zeigen/ansichten/2026-12-01-dicke-mehr/`): Teile wirken dick wie Spielzeug.
+  - Flächen haben eine dunkle Unterkante statt eines Rands (`dick(...)`, `DruckFlaeche`,
+    Farben `Look.*Kante`): Karte 9 pt, Knöpfe 6, Blasen 5, Medaille 5, Griffe 4,
+    Preisschild 3. Oben eine helle Fase, unter Haupt- und Wischkarte ein weicher Schatten.
+    In Hell ersetzt eine sandbraune Kante den feinen Rand (nie Rand und Kante zugleich).
+  - Knöpfe sinken beim Drücken um ihre Kante ein (70 ms), statt kleiner zu werden.
+  - Begrüßung eingeprägt (harte Kante darunter), Kranz als Medaille, „Zuletzt gemerkt“ steht
+    auf einem Regalbrett mit Preisschildchen, die Katze hat eine harte Schattenkante.
+  - Wischen: Foto im Fach, drei verpackte Geschenke schräg hinter der Karte,
+    „Anzeige“ als schräger heller Aufkleber mit dunkler Schrift (muss gut lesbar bleiben).
+  - Chat: Blasen mit Kante, Budget-Brett oben gerundet mit Schatten, Rille und dicke Griffe.
+  - Die Tab-Leiste bleibt die native von iOS (Liquid Glass), ebenso die Symbolknöpfe in der
+    Navigationsleiste. Die dicke Leiste aus der Vorschau bräuchte eine eigene Leiste.
 
 ## 6. Bewegung
 
@@ -107,7 +123,13 @@ Oberfläche und Illustrationsfarben). Werte nie frei erfinden.
   (anders als im swiftui-design-skill).
 - Keine Dauer-Animationen und kein Pulsieren ohne Anlass.
 - „Bewegung reduzieren“ in iOS respektieren: dann nur Überblenden.
-- Vibration nur bei Entscheidungen (Wischen, Merken).
+- Vibration nur bei Entscheidungen (Wischen, Merken). Merken mittel, Weiter leicht.
+- **Merken-Effekt** (Luka, 01.12.2026, aus 20 Motion-Effekten nur „Merken“ gewählt): Über
+  den Knopf knallt die Pille „merken“ auf die Karte (150 ms, groß → normal), Funken in
+  Limette, Kupfer und Lampengelb fliegen 350 ms nach außen, die Karte zuckt 120 ms und fliegt
+  dann weg. Beim Wischen nach rechts nur Funken und Vibration. Bei „Bewegung reduzieren“
+  weder Funken noch Zucken noch Knall. Bewusste Ausnahme von der 300-ms-Grenze, weil es eine
+  Entscheidung ist und keine Routine.
 
 ## 6a. Logo und Startbildschirm (Luka, 04.11.2026)
 

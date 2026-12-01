@@ -112,7 +112,17 @@ struct ChatView: View {
                 }
             }
             .padding()
-            .background(Look.karte)
+            .background {
+                // Oben gerundetes Brett, das über dem Chat liegt
+                let form = UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24)
+                form.fill(Look.karte)
+                    .overlay {
+                        form.strokeBorder(Look.fase, lineWidth: 1.5)
+                            .mask(alignment: .top) { Rectangle().frame(height: 6) }
+                    }
+                    .shadow(color: Look.schatten.opacity(Look.palette.hell ? 0.3 : 0.8), radius: 14, y: -6)
+                    .ignoresSafeArea(edges: .bottom)
+            }
         } else {
             HStack(spacing: 8) {
                 TastaturZuKnopf(fokus: $fokus)
@@ -157,14 +167,10 @@ struct Blase: View {
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
                 .foregroundStyle(vonApp ? Look.text : Look.aufAkzent)
-                .background(vonApp ? Look.karte : Look.akzent)
-                .clipShape(RoundedRectangle(cornerRadius: ecken))
-                .overlay {
-                    // Hell: feine Kante wie bei den Karten (DESIGN.md 5)
-                    if vonApp && Look.palette.hell {
-                        RoundedRectangle(cornerRadius: ecken).stroke(Look.rand, lineWidth: 1)
-                    }
-                }
+                // Variante D: Kante und Fase statt Rand (DESIGN.md 5)
+                .dick(RoundedRectangle(cornerRadius: ecken), farbe: vonApp ? Look.karte : Look.akzent,
+                      kante: vonApp ? Look.karteKante : Look.akzentKante, hoehe: 5)
+                .padding(.bottom, 5)
             if vonApp { Spacer(minLength: 40) }
         }
     }
