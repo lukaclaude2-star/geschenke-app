@@ -105,10 +105,12 @@ Oberfläche und Illustrationsfarben). Werte nie frei erfinden.
 - **Tiefe, Variante D** (Luka, 01.12.2026: „ich will deine Empfehlung“, Vorschau
   `.superpowers/zeigen/ansichten/2026-12-01-dicke-mehr/`): Teile wirken dick wie Spielzeug.
   - Flächen haben eine dunkle Unterkante statt eines Rands (`dick(...)`, `DruckFlaeche`,
-    Farben `Look.*Kante`): Karte 9 pt, Knöpfe 6, Blasen 5, Medaille 5, Griffe 4,
+    Farben `Look.*Kante`): Karte 9 pt, Knöpfe 8, Blasen 5, Medaille 5, Griffe 4,
     Preisschild 3. Oben eine helle Fase, unter Haupt- und Wischkarte ein weicher Schatten.
     In Hell ersetzt eine sandbraune Kante den feinen Rand (nie Rand und Kante zugleich).
-  - Knöpfe sinken beim Drücken um ihre Kante ein (70 ms), statt kleiner zu werden.
+  - Knöpfe lassen sich ganz durchdrücken (Luka, 01.12.2026: „Definitiv B, ich mag den
+    Schatten-Effekt“, Vorschau `2026-12-01-knopf-druck`): Sie sinken um die volle Kante, werden
+    etwas dunkler und liegen innen oben im Schatten. Hinunter 50 ms, hoch 140 ms.
   - Begrüßung eingeprägt (harte Kante darunter), Kranz als Medaille, „Zuletzt gemerkt“ steht
     auf einem Regalbrett mit Preisschildchen, die Katze hat eine harte Schattenkante.
   - Wischen: Foto im Fach, drei verpackte Geschenke schräg hinter der Karte,

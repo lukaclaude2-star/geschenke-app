@@ -63,25 +63,38 @@ extension View {
     }
 }
 
-/// Knopffläche, die beim Drücken um ihre Kante einsinkt (70 ms, nichts Federndes, DESIGN.md 6).
+/// Knopffläche, die sich beim Drücken ganz durchdrücken lässt (Luka, 01.12.2026: Variante B):
+/// Sie sinkt um die volle Kante, wird etwas dunkler und liegt innen oben im Schatten. Schnell
+/// hinunter (50 ms), ruhiger hoch (140 ms), nichts Federndes (DESIGN.md 6).
 struct DruckFlaeche: ViewModifier {
     let farbe: Color
     let kante: Color
     let gedrueckt: Bool
-    var hoehe: CGFloat = 6
+    var hoehe: CGFloat = 8
 
     func body(content: Content) -> some View {
         content
-            .background(Capsule().fill(farbe))
-            .overlay {
-                Capsule().strokeBorder(Look.fase, lineWidth: 1.5)
-                    .mask(alignment: .top) { Rectangle().frame(height: 6) }
-                    .allowsHitTesting(false)
+            .background {
+                Capsule().fill(farbe)
+                    .overlay { Capsule().fill(Color(hex: 0x0C0602).opacity(gedrueckt ? 0.1 : 0)) }
             }
-            .offset(y: gedrueckt ? hoehe - 1 : 0)
+            .overlay {
+                ZStack {
+                    // Fase im Ruhezustand, innerer Schatten gedrückt
+                    Capsule().strokeBorder(Look.fase, lineWidth: 1.5)
+                        .mask(alignment: .top) { Rectangle().frame(height: 6) }
+                        .opacity(gedrueckt ? 0 : 1)
+                    Capsule().stroke(Color(hex: 0x0C0602).opacity(0.35), lineWidth: 3)
+                        .blur(radius: 1.5).offset(y: 2)
+                        .clipShape(Capsule())
+                        .opacity(gedrueckt ? 1 : 0)
+                }
+                .allowsHitTesting(false)
+            }
+            .offset(y: gedrueckt ? hoehe : 0)
             .background(Capsule().fill(kante).offset(y: hoehe))
             .padding(.bottom, hoehe)
-            .animation(.easeOut(duration: 0.07), value: gedrueckt)
+            .animation(.easeOut(duration: gedrueckt ? 0.05 : 0.14), value: gedrueckt)
     }
 }
 
@@ -120,7 +133,7 @@ struct RandKnopf: ButtonStyle {
 struct DruckStil: ButtonStyle {
     var farbe = Look.fokus
     var kante = Look.fokusKante
-    var hoehe: CGFloat = 6
+    var hoehe: CGFloat = 8
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
