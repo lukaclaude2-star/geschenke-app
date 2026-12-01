@@ -9,7 +9,7 @@ from functools import lru_cache
 
 from app.config import settings
 from app.modelle import Ausschluss, KatalogProdukt, Profil
-from app.vokabular import EIGENSCHAFT_MUSTER, FARB_LABELS, THEMA_BEREICH, THEMA_GRUPPE, mit_gruppen
+from app.vokabular import EIGENSCHAFT_MUSTER, FARB_LABELS, KINDER_TAGS, KINDERSACHEN, THEMA_BEREICH, THEMA_GRUPPE, mit_gruppen
 
 GUT_AB = 1.0
 PERSOENLICH_BONUS = 0.2
@@ -45,10 +45,30 @@ def _trifft(art: str, wert: str, text: str) -> bool:
     return muster is not None and muster.search(text) is not None
 
 
+# Nur Titel und Kategorie: In Beschreibungen steht „Kinder“ meist in Warnhinweisen oder bei
+# Familienspielen und Modellbau, die auch Erwachsene mögen.
+_KINDER_TITEL = re.compile(r"\b(?:kinder(?!leicht|punsch)|kids?\b|kid's|baby|kleinkind)")
+_FUER_ERWACHSENE = re.compile(r"\berwachsene")
+_AB_12 = re.compile(r"\bab (?:1[2-9]|[2-9]\d) jahre")
+
+
+def ist_kindersache(p: KatalogProdukt) -> bool:
+    titel, text = _klein(p.titel, p.beschreibung)
+    if _FUER_ERWACHSENE.search(titel):
+        return False
+    if _KINDER_TITEL.search(f"{titel} {p.kategorie.lower()}"):
+        return True
+    return not KINDER_TAGS.isdisjoint(p.themen + p.lebenslagen) and not _AB_12.search(text)
+
+
 def ist_ausgeschlossen(p: KatalogProdukt, ausschluesse: list[Ausschluss]) -> bool:
     """Hart: Tags UND Text werden geprüft, damit ein Ausschluss nicht allein an der KI hängt."""
     titel, text = _klein(p.titel, p.beschreibung)
     for a in ausschluesse:
+        if a.schluessel == KINDERSACHEN:
+            if ist_kindersache(p):
+                return True
+            continue
         art, _, wert = a.schluessel.partition(":")
         wert = wert.strip().lower()
         if not wert:

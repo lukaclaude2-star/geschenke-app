@@ -36,12 +36,12 @@ def test_bereinigen_doppelte_tags_hoeheres_gewicht():
 
 
 def test_bereinigen_verwirft_ungueltige_ausschluesse():
-    p = bereinige_profil(roh(ausschluesse=["farbe:schwarz", "farbe:kariert", "unsinn", 5]))
+    p = bereinige_profil(roh(hat_kind=True, ausschluesse=["farbe:schwarz", "farbe:kariert", "unsinn", 5]))
     assert [a.schluessel for a in p.ausschluesse] == ["farbe:schwarz"]
 
 
 def test_bereinigen_akzeptiert_ausschluss_objekte():
-    p = bereinige_profil(roh(ausschluesse=[{"schluessel": "wort:katze", "label": "egal"}]))
+    p = bereinige_profil(roh(hat_kind=True, ausschluesse=[{"schluessel": "wort:katze", "label": "egal"}]))
     assert p.ausschluesse == [Ausschluss(schluessel="wort:katze", label="„katze“")]
 
 

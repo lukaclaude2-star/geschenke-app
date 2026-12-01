@@ -150,7 +150,7 @@ async def test_aendern_gewicht_bestehender_wunsch(monkeypatch):
 
 def test_bereinigen_mit_falschen_typen():
     p = bereinige_profil({"zusammenfassung": 5, "wuensche": [{"tag": ["garten"]}, "x", {"tag": "garten"}],
-                          "ausschluesse": {"a": 1}, "budget_max": [1]})
+                          "ausschluesse": {"a": 1}, "budget_max": [1], "hat_kind": True})
     assert [w.tag for w in p.wuensche] == ["garten"] and p.ausschluesse == [] and p.budget_max is None
 
 

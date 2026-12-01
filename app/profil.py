@@ -10,14 +10,15 @@ import json
 from app.gespraech import verlauf_text
 from app.ki import frage_json
 from app.modelle import Ausschluss, ChatNachricht, Profil, Wunsch
-from app.vokabular import (EIGENSCHAFTEN, FARBEN, LEBENSLAGEN, THEMEN, ist_gueltiger_ausschluss,
-                           label_fuer, tag_label, vokabular_text)
+from app.vokabular import (EIGENSCHAFTEN, FARBEN, KINDER_TAGS, KINDERSACHEN, KINDERSACHEN_UNTER, LEBENSLAGEN,
+                           THEMEN, ist_gueltiger_ausschluss, label_fuer, tag_label, vokabular_text)
 
 REGELN = f"""Erlaubte Wunsch-Tags – Themen, eine Zeile je Bereich, genau so geschrieben:
 {vokabular_text()}
   lebenslagen: {", ".join(LEBENSLAGEN)}
 Nimm immer das genaueste Stichwort (grillt gern → grillen, nicht kochen; zockt → gaming) und
-für jedes genannte Hobby ein eigenes Tag.
+für jedes genannte Hobby ein eigenes Tag – keins weglassen oder zusammenfassen (malt und
+bastelt → malen UND basteln, nicht kunst oder handarbeit).
 Ausschluss-Schlüssel haben die Form "<art>:<wert>":
 - "thema:<Wunsch-Tag>"
 - "farbe:<{"|".join(FARBEN)}>"
@@ -26,6 +27,14 @@ Ausschluss-Schlüssel haben die Form "<art>:<wert>":
   (Beispiel: „nichts mit Katzen-Motiv“ wird zu wort mit dem Wert katze).
 Gewicht: 1.5 = liebt es / ganz wichtig, 1.0 = mag es, 0.5 = nebenbei.
 Alles, was die Person nicht mag, nicht darf oder schon hat, wird ein Ausschluss.
+Alter und Situation der beschenkten Person ernst nehmen:
+- alter: ihr Alter in Jahren, auch erschlossen (Abiturientin → 18, „in der 2. Klasse“ → 7); null, wenn unklar.
+- fuer_kind: true, wenn das Geschenk für ein Kind unter 13 ist. „Meine Tochter, 18“ ist kein Kind.
+- hat_kind: true, wenn die Person selbst ein kleines Kind hat oder erwartet, auch zusammen mit
+  dem Kunden („mit der ich ein Kind habe“, „ist schwanger“). Schwanger → zusätzlich Wunsch "schwangerschaft",
+  gerade Mutter oder Vater geworden → Wunsch "baby". Enkel, Nichten oder ein Beruf mit Kindern zählen nicht.
+- Interessen immer für dieses Alter deuten: Malt und bastelt eine Erwachsene, nie "kinder" vergeben.
+- Nenne in der zusammenfassung Alter und Beziehung, wenn sie bekannt sind.
 Nur aufnehmen, was im Text wirklich steht – nichts dazuerfinden."""
 
 SYSTEM_AUS_GESPRAECH = f"""Du wertest ein Gespräch in einer Geschenke-App aus.
@@ -33,6 +42,7 @@ Antworte nur mit JSON in dieser Form:
 {{"zusammenfassung": "<ein Satz über die Person>",
   "wuensche": [{{"tag": "<Wunsch-Tag>", "gewicht": <0.5 bis 1.5>}}],
   "ausschluesse": ["<art>:<wert>"],
+  "alter": <Zahl oder null>, "fuer_kind": true/false, "hat_kind": true/false,
   "budget_min": <Untergrenze in Euro oder null>,
   "budget_max": <Obergrenze in Euro oder null>}}
 
@@ -47,13 +57,16 @@ lass jeden Schlüssel weg, der sich nicht ändert:
   "entfernte_wuensche": ["<Wunsch-Tag>"],
   "neue_ausschluesse": ["<art>:<wert>"],
   "entfernte_ausschluesse": ["<art>:<wert>"],
+  "alter": <Zahl oder null>, "fuer_kind": true/false, "hat_kind": true/false,
   "budget_min": <neue Untergrenze in Euro oder null für keine>,
   "budget_max": <neue Obergrenze in Euro oder null für egal>}}
+alter, fuer_kind und hat_kind nur, wenn die Anweisung daran etwas ändert – dann alle drei.
 Ein neues Gewicht für einen bestehenden Wunsch steht in neue_wuensche.
 
 {REGELN}"""
 
 MIN_GEWICHT, MAX_GEWICHT = 0.0, 2.0
+MIT_BABY = frozenset({"baby", "schwangerschaft"})
 
 
 def _gewicht(wert) -> float:
@@ -116,12 +129,36 @@ def _profil(zusammenfassung: str, wuensche: dict[str, float], ausschluesse: list
     )
 
 
+def _kindersachen_passen(roh: dict, wuensche: dict[str, float]) -> bool:
+    """Das Alter entscheidet vor fuer_kind: Eine 18-jährige Tochter ist für die Modelle leicht ein „Kind“."""
+    if roh.get("hat_kind") is True or not MIT_BABY.isdisjoint(wuensche):
+        return True
+    alter = roh.get("alter")
+    if isinstance(alter, (int, float)) and not isinstance(alter, bool):
+        return alter < KINDERSACHEN_UNTER
+    return roh.get("fuer_kind") is True
+
+
+def _setze_kindersachen(passen: bool, wuensche: dict[str, float], ausschluesse: list[str]) -> None:
+    if passen:
+        if KINDERSACHEN in ausschluesse:
+            ausschluesse.remove(KINDERSACHEN)
+        return
+    if KINDERSACHEN not in ausschluesse:
+        ausschluesse.append(KINDERSACHEN)
+    for tag in KINDER_TAGS & wuensche.keys():
+        del wuensche[tag]
+
+
 def bereinige_profil(roh: dict) -> Profil:
     zusammenfassung = roh.get("zusammenfassung")
+    wuensche = _wuensche(roh.get("wuensche"))
+    ausschluesse = _ausschluss_schluessel(roh.get("ausschluesse"))
+    _setze_kindersachen(_kindersachen_passen(roh, wuensche), wuensche, ausschluesse)
     return _profil(
         zusammenfassung.strip() if isinstance(zusammenfassung, str) else "",
-        _wuensche(roh.get("wuensche")),
-        _ausschluss_schluessel(roh.get("ausschluesse")),
+        wuensche,
+        ausschluesse,
         positive_zahl(roh.get("budget_max")),
         positive_zahl(roh.get("budget_min")),
     )
@@ -139,6 +176,11 @@ def wende_aenderung_an(profil: Profil, roh: dict) -> Profil:
     for s in _ausschluss_schluessel(roh.get("neue_ausschluesse")):
         if s not in ausschluesse:
             ausschluesse.append(s)
+
+    # Aus einem fehlenden Feld folgt nichts: Nur „19 geworden“ darf ein vorhandenes Kind nicht vergessen.
+    passen = _kindersachen_passen(roh, wuensche)
+    if passen or roh.get("hat_kind") is False:
+        _setze_kindersachen(passen, wuensche, ausschluesse)
 
     budget = positive_zahl(roh["budget_max"]) if "budget_max" in roh else profil.budget_max
     budget_min = positive_zahl(roh["budget_min"]) if "budget_min" in roh else profil.budget_min

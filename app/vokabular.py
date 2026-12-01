@@ -380,6 +380,16 @@ EIGENSCHAFTEN: dict[str, str] = {
 }
 
 
+# Ausschluss für Personen ab KINDERSACHEN_UNTER Jahren ohne Kind. Er steht in der Ausschlussliste
+# statt in einem eigenen Feld, damit auch ältere App-Versionen ihn speichern und zurückschicken.
+KINDERSACHEN = "zielgruppe:kinder"
+KINDERSACHEN_UNTER = 13
+KINDER_TAGS = frozenset({
+    "kinder", "kinderbuecher", "babyspielzeug", "kinderzimmer", "puppen", "draussen_spielen",
+    "baby_erinnerungen", "paw_patrol", "peppa_wutz", "die_maus", "baby", "einschulung",
+})
+
+
 def ist_gueltiger_ausschluss(schluessel: str) -> bool:
     art, _, wert = schluessel.partition(":")
     if art == "thema":
@@ -390,7 +400,7 @@ def ist_gueltiger_ausschluss(schluessel: str) -> bool:
         return wert in EIGENSCHAFTEN
     if art == "wort":
         return bool(wert.strip())
-    return False
+    return schluessel == KINDERSACHEN
 
 
 def label_fuer(schluessel: str) -> str:
@@ -403,6 +413,8 @@ def label_fuer(schluessel: str) -> str:
         return EIGENSCHAFTEN.get(wert, wert)
     if art == "wort":
         return f"„{wert.strip()}“"
+    if schluessel == KINDERSACHEN:
+        return "Kindersachen"
     return schluessel
 
 

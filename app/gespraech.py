@@ -24,6 +24,8 @@ und alles, was die Person NICHT mag oder nicht darf.
 Antworte nur mit JSON: {"genug": true/false, "frage": "...", "platzhalter": "..."}
 - frage: genau EINE kurze Frage. Frag nichts, was schon beantwortet ist.
 - Ausführliche Antworten → hake genauer nach. Knappe Antworten → eher genug: true.
+- Ist unklar, ob die Person Kind, Jugendliche(r) oder erwachsen ist (z. B. „meine Nichte“),
+  frag zuerst nach dem Alter. Genanntes Alter und Lebenslage gelten für alle weiteren Fragen.
 - Vage Antwort (z. B. "mag Musik") → einmal konkret nachfragen ("eher selbst spielen oder Konzerte?").
 - Nach dem Budget fragst du nie – das fragt die App selbst per Regler.
 - platzhalter: ein Beispiel, das grau im Eingabefeld steht. Beginnt mit "z. B.", passt zur

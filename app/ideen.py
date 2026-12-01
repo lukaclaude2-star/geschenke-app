@@ -21,7 +21,8 @@ bei Amazon findet. Antworte nur mit JSON:
 {{"ideen": [{{"titel": "...", "emoji": "ein Emoji", "preis_von": Zahl, "preis_bis": Zahl,
             "suchbegriff": "2–4 Wörter für die Amazon-Suche", "themen": [...],
             "lebenslagen": [...], "farben": [...], "eigenschaften": [...]}}]}}
-Regeln: passend zu den Wünschen; die Wünsche in "schwerpunkt" haben im Shop kaum Produkte –
+Regeln: passend zu den Wünschen und zum Alter und zur Lebenslage in "person";
+der Ausschluss "zielgruppe:kinder" heißt: nichts für Kinder oder Babys; die Wünsche in "schwerpunkt" haben im Shop kaum Produkte –
 zu jedem davon mindestens eine Idee, und mindestens die Hälfte der Ideen dazu;
 NIE etwas, das einen Ausschluss trifft; Preisspanne innerhalb
 von budget_min bis budget_max (null = keine Grenze); keine Ideen aus der Liste "schon_gezeigt".
@@ -61,6 +62,7 @@ def spanne_im_budget(von: float | None, bis: float | None, profil: Profil) -> bo
 async def ideen_karten(profil: Profil, anzahl: int, gesehen: set[str],
                        schwerpunkt: list[str] | None = None) -> list[Karte]:
     anfrage = {
+        "person": profil.zusammenfassung,
         "wuensche": [{"tag": w.tag, "gewicht": w.gewicht} for w in profil.wuensche],
         "ausschluesse": [a.schluessel for a in profil.ausschluesse],
         "budget_min": profil.budget_min,
