@@ -2,12 +2,13 @@ import asyncio
 import math
 import re
 
+from app.gegencheck import hinweise_von, ohne_unpassende
 from app.ideen import ideen_karten
 from app.katalog.bildpruefung import app_bild_url
 from app.modelle import (Karte, KartenAnfrage, KartenAntwort, KartenSammelAnfrage, KartenSammelAntwort,
                          KatalogProdukt, Profil, SammelKarte)
 from app.partnerlinks import ist_partnerlink, mit_partnerlink
-from app.ranking import kandidaten, waehle_aus
+from app.ranking import kandidaten, trifft_wunsch, waehle_aus
 from app.vokabular import tag_label
 
 
@@ -53,6 +54,9 @@ def produkt_zu_karte(p: KatalogProdukt) -> Karte:
 UNTERVERSORGT_AB_GEWICHT = 0.5
 UNTERVERSORGT_UNTER = 3
 IDEEN_JE_LUECKE = 2
+# So viele Karten je gebrauchter Karte sieht der Gegencheck, höchstens GEGENCHECK_MAX auf einmal.
+GEGENCHECK_VORRAT = 3
+GEGENCHECK_MAX = 45
 
 
 def unterversorgt(pool: list[tuple[float, KatalogProdukt]], profil: Profil) -> list[str]:
@@ -61,7 +65,7 @@ def unterversorgt(pool: list[tuple[float, KatalogProdukt]], profil: Profil) -> l
     for w in profil.wuensche:
         if w.gewicht < UNTERVERSORGT_AB_GEWICHT or w.tag in luecken:
             continue
-        treffer = sum(1 for _, p in pool if w.tag in p.themen or w.tag in p.lebenslagen)
+        treffer = sum(1 for _, p in pool if trifft_wunsch(p, w.tag, {*p.themen, *p.lebenslagen}))
         if treffer < UNTERVERSORGT_UNTER:
             luecken.append(w.tag)
     return luecken
@@ -82,6 +86,11 @@ async def stapel_fuer(pool: list[tuple[float, KatalogProdukt]], profil: Profil, 
                       gesehen: set[str]) -> tuple[list[Karte], bool]:
     """Produkte plus Ideenkarten: Ideen füllen auf, wenn es dünn wird, und bekommen reservierte
     Plätze für Wünsche ohne passende Produkte. Fällt die KI aus, füllen weitere Produkte auf."""
+    if hinweise_von(profil):
+        vorrat, _ = waehle_aus(pool, min(GEGENCHECK_VORRAT * anzahl, GEGENCHECK_MAX))
+        passend = await ohne_unpassende(vorrat, profil)
+        punkte = {p.id: wert for wert, p in pool}
+        pool = [(punkte[p.id], p) for p in passend]
     alle, wird_duenn = waehle_aus(pool, anzahl)
     luecken = unterversorgt(pool, profil)
     reserve = min(anzahl // 2, IDEEN_JE_LUECKE * len(luecken))

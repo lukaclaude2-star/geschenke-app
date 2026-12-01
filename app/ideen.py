@@ -13,8 +13,9 @@ from app.ki import KiUeberlastet, frage_json
 from app.modelle import Karte, KatalogProdukt, Profil
 from app.partnerlinks import ist_partnerlink
 from app.profil import positive_zahl
+from app.gegencheck import hinweise_von
 from app.ranking import ist_ausgeschlossen
-from app.vokabular import EIGENSCHAFTEN, FARBEN, LEBENSLAGEN, THEMEN, vokabular_text
+from app.vokabular import EIGENSCHAFTEN, FARBEN, HINWEIS, LEBENSLAGEN, NAME, THEMEN, tag_label, vokabular_text
 
 SYSTEM = f"""Du schlägst in einer Geschenke-App konkrete, kaufbare Geschenkideen vor, die man
 bei Amazon findet. Antworte nur mit JSON:
@@ -22,7 +23,10 @@ bei Amazon findet. Antworte nur mit JSON:
             "suchbegriff": "2–4 Wörter für die Amazon-Suche", "themen": [...],
             "lebenslagen": [...], "farben": [...], "eigenschaften": [...]}}]}}
 Regeln: passend zu den Wünschen und zum Alter und zur Lebenslage in "person";
-der Ausschluss "zielgruppe:kinder" heißt: nichts für Kinder oder Babys; die Wünsche in "schwerpunkt" haben im Shop kaum Produkte –
+jeder Hinweis in "hinweise" gilt (Situation, Einschränkung, schon vorhanden); in den Ausschlüssen heißt
+"zielgruppe:kinder" nichts für Kinder oder Babys, "zielgruppe:unter_16" keine Messer oder Waffen,
+"zielgruppe:unter_18" kein Alkohol, "zielgruppe:herren"/"zielgruppe:damen" keine Herren-/Damensachen,
+"ernaehrung:…" wie die Person isst; die Wünsche in "schwerpunkt" haben im Shop kaum Produkte –
 zu jedem davon mindestens eine Idee, und mindestens die Hälfte der Ideen dazu;
 NIE etwas, das einen Ausschluss trifft; Preisspanne innerhalb
 von budget_min bis budget_max (null = keine Grenze); keine Ideen aus der Liste "schon_gezeigt".
@@ -64,11 +68,12 @@ async def ideen_karten(profil: Profil, anzahl: int, gesehen: set[str],
     anfrage = {
         "person": profil.zusammenfassung,
         "wuensche": [{"tag": w.tag, "gewicht": w.gewicht} for w in profil.wuensche],
-        "ausschluesse": [a.schluessel for a in profil.ausschluesse],
+        "ausschluesse": [a.schluessel for a in profil.ausschluesse if not a.schluessel.startswith(HINWEIS)],
+        "hinweise": hinweise_von(profil),
         "budget_min": profil.budget_min,
         "budget_max": profil.budget_max,
         "anzahl": anzahl,
-        "schwerpunkt": schwerpunkt or [],
+        "schwerpunkt": [tag_label(t) if t.startswith(NAME) else t for t in schwerpunkt or []],
         "schon_gezeigt": sorted(i.removeprefix("idee:") for i in gesehen if i.startswith("idee:")),
     }
     try:

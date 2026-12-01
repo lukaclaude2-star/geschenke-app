@@ -23,7 +23,7 @@ def schluessel(roh: dict) -> list[str]:
     {},
 ])
 def test_ohne_kind_keine_kindersachen(roh):
-    assert schluessel(roh) == ["zielgruppe:kinder"]
+    assert "zielgruppe:kinder" in schluessel(roh)
 
 
 @pytest.mark.parametrize("roh", [
@@ -33,7 +33,7 @@ def test_ohne_kind_keine_kindersachen(roh):
     {"alter": None, "fuer_kind": True},
 ])
 def test_mit_kind_sind_kindersachen_erlaubt(roh):
-    assert schluessel(roh) == []
+    assert "zielgruppe:kinder" not in schluessel(roh)
 
 
 def test_erwachsenes_alter_schlaegt_fuer_kind():

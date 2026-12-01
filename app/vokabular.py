@@ -390,6 +390,31 @@ KINDER_TAGS = frozenset({
 })
 
 
+# Weitere Ausschlüsse, die der Server aus der Person ableitet. Wie KINDERSACHEN stehen sie in der
+# Ausschlussliste, damit jede App-Version sie behält.
+UNTER_16, UNTER_18 = "zielgruppe:unter_16", "zielgruppe:unter_18"
+NICHT_HERREN, NICHT_DAMEN = "zielgruppe:herren", "zielgruppe:damen"
+ZIELGRUPPEN: dict[str, str] = {
+    KINDERSACHEN: "Kindersachen",
+    UNTER_16: "Messer & Klingen",
+    UNTER_18: "Alkohol (unter 18)",
+    NICHT_HERREN: "Herrensachen",
+    NICHT_DAMEN: "Damensachen",
+}
+ERNAEHRUNG: dict[str, str] = {
+    "vegan": "Nicht-Veganes", "vegetarisch": "Fleisch & Fisch", "glutenfrei": "Gluten",
+    "halal": "Schwein & Alkohol (halal)",
+}
+KLINGEN_TAGS = frozenset({"kochmesser", "taschenmesser", "jagd"})
+ALKOHOL_TAGS = frozenset({"wein", "bier", "whisky", "gin", "rum", "sekt", "likoer", "craft_beer", "aperitif",
+                          "cocktails"})
+# Was sich nicht in Stichwörter fassen lässt; filtert nicht selbst, sondern geht an gegencheck.py.
+HINWEIS = "hinweis:"
+MAX_HINWEIS = 80
+# Wunsch nach einem konkreten Namen (Verein, Künstlerin, Marke): zählt nur über den Produkttitel.
+NAME = "name:"
+
+
 def ist_gueltiger_ausschluss(schluessel: str) -> bool:
     art, _, wert = schluessel.partition(":")
     if art == "thema":
@@ -400,7 +425,11 @@ def ist_gueltiger_ausschluss(schluessel: str) -> bool:
         return wert in EIGENSCHAFTEN
     if art == "wort":
         return bool(wert.strip())
-    return schluessel == KINDERSACHEN
+    if art == "ernaehrung":
+        return wert in ERNAEHRUNG
+    if art == "hinweis":
+        return bool(wert.strip()) and len(wert) <= MAX_HINWEIS
+    return schluessel in ZIELGRUPPEN
 
 
 def label_fuer(schluessel: str) -> str:
@@ -413,13 +442,17 @@ def label_fuer(schluessel: str) -> str:
         return EIGENSCHAFTEN.get(wert, wert)
     if art == "wort":
         return f"„{wert.strip()}“"
-    if schluessel == KINDERSACHEN:
-        return "Kindersachen"
-    return schluessel
+    if art == "ernaehrung":
+        return ERNAEHRUNG.get(wert, wert)
+    if art == "hinweis":
+        return f"was nicht passt zu „{wert}“"
+    return ZIELGRUPPEN.get(schluessel, schluessel)
 
 
 def tag_label(tag: str) -> str:
-    """Label eines Wunsch-Tags (Thema oder Lebenslage)."""
+    """Label eines Wunsch-Tags (Thema, Lebenslage oder Name)."""
+    if tag.startswith(NAME):
+        return tag.removeprefix(NAME).title()
     return THEMEN.get(tag) or LEBENSLAGEN.get(tag, tag)
 
 

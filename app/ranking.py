@@ -9,7 +9,8 @@ from functools import lru_cache
 
 from app.config import settings
 from app.modelle import Ausschluss, KatalogProdukt, Profil
-from app.vokabular import EIGENSCHAFT_MUSTER, FARB_LABELS, KINDER_TAGS, KINDERSACHEN, THEMA_BEREICH, THEMA_GRUPPE, mit_gruppen
+from app.vokabular import (ALKOHOL_TAGS, EIGENSCHAFT_MUSTER, FARB_LABELS, KINDER_TAGS, KINDERSACHEN, KLINGEN_TAGS, NAME, NICHT_DAMEN,
+                           NICHT_HERREN, THEMA_BEREICH, THEMA_GRUPPE, UNTER_16, UNTER_18, mit_gruppen)
 
 GUT_AB = 1.0
 PERSOENLICH_BONUS = 0.2
@@ -61,14 +62,77 @@ def ist_kindersache(p: KatalogProdukt) -> bool:
     return not KINDER_TAGS.isdisjoint(p.themen + p.lebenslagen) and not _AB_12.search(text)
 
 
+# „Durchmesser“, „Luftdruckmesser“ und Ähnliches sind keine Klingen.
+_KLINGE = re.compile(r"(?<!durch)(?<!druck)(?<!pulver)(?<!entfernungs)(?<!feuchtigkeits)(?<!leistungs)messer"
+                     r"|\b(?:axt|äxte|beil\b|machete|dolch|armbrust|softair|airsoft)")
+_AB_18 = re.compile(r"trinkspiel|speed[ -]?dating|blind[ -]?dat|casino|erotik|sexy|dessous|kamasutra|zigarre|\bab 18\b")
+_HERREN = re.compile(r"\b(?:herren|männer|men's|mens\b)")
+_DAMEN = re.compile(r"\b(?:damen|frauen|women|ladies)")
+
+
+def _ist_alkohol(p: KatalogProdukt, text: str) -> bool:
+    return ("alkohol" in p.eigenschaften or _trifft("eigenschaft", "alkohol", text)
+            or not ALKOHOL_TAGS.isdisjoint(p.themen))
+
+
+def _trifft_zielgruppe(p: KatalogProdukt, schluessel: str, titel: str, text: str) -> bool:
+    if schluessel == KINDERSACHEN:
+        return ist_kindersache(p)
+    if schluessel == UNTER_18:
+        return _ist_alkohol(p, text) or _AB_18.search(titel) is not None
+    if schluessel == UNTER_16:
+        return not KLINGEN_TAGS.isdisjoint(p.themen) or _KLINGE.search(titel) is not None
+    herren, damen = _HERREN.search(titel), _DAMEN.search(titel)
+    if schluessel == NICHT_HERREN:
+        return herren is not None and damen is None
+    return schluessel == NICHT_DAMEN and damen is not None and herren is None
+
+
+_FLEISCH = re.compile(r"fleisch(?!fress)|wurst|würst|steak|schinken|salami|speck|\bbacon|\bbeef|\bpork|hähnchen|"
+                      r"geflügel|\bwild(?:schwein|bret)|\brind|\bburger|\bbbq|barbecue|grillkurs|grillseminar|"
+                      r"\bfisch(?!er)|\blachs(?!messer)|thunfisch|garnele|kaviar|sushi|meeresfrüchte|leberpastete")
+_TIERISCH = re.compile(r"käse|\bhonig|fondue|raclette|\bmilch|butter(?!fly)|\bsahne|joghurt|\beier\b")
+_GLUTEN = re.compile(r"\bbrot|brotback|backkurs|backmischung|\bback-|\bmehl|\bpizza|\bpasta|nudel|\bkeks|kuchen|"
+                     r"gebäck|plätzchen|\btorte|sauerteig|\bbier|\bbrau|\bwaffel")
+_SCHWEIN = re.compile(r"schwein|schinken|speck\b|\bbacon|\bpork|salami|\bwurst|\bchorizo|mortadella")
+# „Vegane Wurst“ ist erlaubt, „Steak und vegane Beilagen“ nicht: nur das Wort danach gilt als vegan.
+_ERSATZ = re.compile(r"\b(?:vegan|vegetarisch|pflanzlich)\w*[\s-]+[\w-]+")
+_FLEISCH_TAGS = {"wurst_schinken", "sushi"}
+
+
+def _trifft_ernaehrung(p: KatalogProdukt, wert: str, titel: str, text: str) -> bool:
+    if wert == "glutenfrei":
+        return "glutenfrei" not in titel and (_GLUTEN.search(titel) is not None or "brot_backen" in p.themen)
+    if wert == "halal":
+        return (_SCHWEIN.search(titel) is not None or "wurst_schinken" in p.themen
+                or _ist_alkohol(p, text))
+    ohne_ersatz = _ERSATZ.sub(" ", titel)
+    if _FLEISCH.search(ohne_ersatz):
+        return True
+    if ohne_ersatz == titel and not _FLEISCH_TAGS.isdisjoint(p.themen):
+        return True
+    return wert == "vegan" and ("tierprodukt" in p.eigenschaften or "leder" in p.eigenschaften
+                                or _TIERISCH.search(ohne_ersatz) is not None)
+
+
+@lru_cache(maxsize=1024)
+def _name_muster(name: str) -> re.Pattern:
+    return re.compile(rf"\b{re.escape(name)}\b")
+
+
+def traegt_namen(p: KatalogProdukt, tag: str) -> bool:
+    titel, _ = _klein(p.titel, p.beschreibung)
+    return _name_muster(tag.removeprefix(NAME)).search(titel) is not None
+
+
+def trifft_wunsch(p: KatalogProdukt, tag: str, tags: set[str]) -> bool:
+    return traegt_namen(p, tag) if tag.startswith(NAME) else tag in tags
+
+
 def ist_ausgeschlossen(p: KatalogProdukt, ausschluesse: list[Ausschluss]) -> bool:
     """Hart: Tags UND Text werden geprüft, damit ein Ausschluss nicht allein an der KI hängt."""
     titel, text = _klein(p.titel, p.beschreibung)
     for a in ausschluesse:
-        if a.schluessel == KINDERSACHEN:
-            if ist_kindersache(p):
-                return True
-            continue
         art, _, wert = a.schluessel.partition(":")
         wert = wert.strip().lower()
         if not wert:
@@ -82,6 +146,10 @@ def ist_ausgeschlossen(p: KatalogProdukt, ausschluesse: list[Ausschluss]) -> boo
             return True
         if art == "wort" and wert in text:
             return True
+        if art == "zielgruppe" and _trifft_zielgruppe(p, a.schluessel, titel, text):
+            return True
+        if art == "ernaehrung" and _trifft_ernaehrung(p, wert, titel, text):
+            return True
     return False
 
 
@@ -91,7 +159,7 @@ def bewerte(p: KatalogProdukt, profil: Profil) -> float:
     dann nur der stärkste Wunsch mal BEREICH_ANTEIL, damit sich verwandte Wünsche (grillen,
     kochen, backen) nicht zu einem Wert über echten Treffern aufsummieren."""
     tags = mit_gruppen(p.themen) | set(p.lebenslagen)
-    punkte = sum(w.gewicht for w in profil.wuensche if w.tag in tags)
+    punkte = sum(w.gewicht for w in profil.wuensche if trifft_wunsch(p, w.tag, tags))
     if punkte == 0:
         punkte = max((w.gewicht * GRUPPE_ANTEIL for w in profil.wuensche
                       if THEMA_GRUPPE.get(w.tag) in tags), default=0.0)
