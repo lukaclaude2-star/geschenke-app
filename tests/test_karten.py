@@ -4,7 +4,7 @@ from app import ideen as ideen_modul
 from app import main
 from app.config import settings
 from app.ideen import ideen_karten
-from app.karten import karten_fuer, produkt_zu_karte
+from app.karten import KURZ_BESCHREIBUNG_MAX, karten_fuer, kurz_beschreibung, produkt_zu_karte
 from app.ki import KiUeberlastet
 from app.modelle import Ausschluss, KartenAnfrage, KatalogProdukt, Profil, Wunsch
 
@@ -50,6 +50,26 @@ def ki(monkeypatch):
 def test_karte_hat_immer_link_und_tags():
     k = produkt_zu_karte(produkt("a"))
     assert k.link == "https://x/a" and k.art == "produkt" and k.tags == ["garten", "rente"]
+
+
+def test_karte_hat_kurze_beschreibung():
+    k = produkt_zu_karte(produkt("a", beschreibung="Ein  schönes\nGeschenk für den Garten. " * 3))
+    assert k.beschreibung.startswith("Ein schönes Geschenk für den Garten.")
+
+
+def test_kurz_beschreibung_schneidet_am_satzende():
+    lang = "Erster Satz mit genug Inhalt für die Länge. " * 10
+    kurz = kurz_beschreibung(lang)
+    assert len(kurz) <= KURZ_BESCHREIBUNG_MAX and kurz.endswith(".")
+
+
+def test_kurz_beschreibung_ohne_satzende_an_wortgrenze():
+    kurz = kurz_beschreibung("wort " * 100)
+    assert kurz.endswith(" …") and len(kurz) <= KURZ_BESCHREIBUNG_MAX + 2
+
+
+def test_kurz_beschreibung_leer():
+    assert kurz_beschreibung("   ") is None
 
 
 async def test_genug_produkte_keine_ki(ki):

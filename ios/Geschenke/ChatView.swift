@@ -167,10 +167,10 @@ struct Blase: View {
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
                 .foregroundStyle(vonApp ? Look.text : Look.aufAkzent)
-                // Variante D: Kante und Fase statt Rand (DESIGN.md 5)
-                .dick(RoundedRectangle(cornerRadius: ecken), farbe: vonApp ? Look.karte : Look.akzent,
-                      kante: vonApp ? Look.karteKante : Look.akzentKante, hoehe: 5)
-                .padding(.bottom, 5)
+                // dünne Kante und leichter Schatten, nur Knöpfe sind dick (DESIGN.md 5)
+                .leicht(RoundedRectangle(cornerRadius: ecken), farbe: vonApp ? Look.karte : Look.akzent,
+                        kante: vonApp ? Look.karteKante : Look.akzentKante, schatten: 6)
+                .padding(.bottom, 2)
             if vonApp { Spacer(minLength: 40) }
         }
     }

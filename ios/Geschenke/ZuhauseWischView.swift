@@ -445,8 +445,6 @@ struct ZuhauseKarte: View {
                 Text(karte.titel).font(.zuhause(.headline, .halbfett)).foregroundStyle(Look.text).lineLimit(2)
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(karte.preisText).font(.zuhause(.subheadline, .extrafett)).foregroundStyle(Look.preis)
-                        .padding(.horizontal, 8).padding(.vertical, 2)
-                        .dick(Capsule(), farbe: Look.flaeche, kante: Look.flaecheKante, hoehe: 3)
                     if !karte.versandHinweis.isEmpty {
                         Text(karte.versandHinweis).font(.zuhause(.caption)).foregroundStyle(Look.leise).fixedSize()
                     }
@@ -527,7 +525,10 @@ struct StapelDeko: View {
                 }
                 .clipShape(form)
             }
-            .background(form.fill(kante).offset(y: 7))
+            .background(
+                form.fill(kante).offset(y: 2)
+                    .shadow(color: Look.schatten.opacity(Look.palette.hell ? 0.3 : 0.8), radius: 10, y: 6)
+            )
             .padding(.horizontal, 14).padding(.vertical, 24)
             .rotationEffect(.degrees(winkel))
     }

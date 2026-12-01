@@ -104,18 +104,25 @@ Oberfläche und Illustrationsfarben). Werte nie frei erfinden.
 - Tippflächen mindestens 44 × 44 pt.
 - **Tiefe, Variante D** (Luka, 01.12.2026: „ich will deine Empfehlung“, Vorschau
   `.superpowers/zeigen/ansichten/2026-12-01-dicke-mehr/`): Teile wirken dick wie Spielzeug.
-  - Flächen haben eine dunkle Unterkante statt eines Rands (`dick(...)`, `DruckFlaeche`,
-    Farben `Look.*Kante`): Karte 9 pt, Knöpfe 8, Blasen 5, Medaille 5, Griffe 4,
-    Preisschild 3. Oben eine helle Fase, unter Haupt- und Wischkarte ein weicher Schatten.
-    In Hell ersetzt eine sandbraune Kante den feinen Rand (nie Rand und Kante zugleich).
+  - **Dick sind nur Knöpfe** (Luka, 01.12.2026: „alles, was kein Knopf ist, … nur so einen
+    leichten [Rand] und eher wie so einen Schatten werfen“). Knöpfe haben eine dunkle
+    Unterkante von 8 pt (`DruckStil`, `DruckFlaeche`), Griffe 4 pt. Alles andere (Karten,
+    Blasen, Kacheln) bekommt nur eine dünne Kante von 2 pt und einen weichen Schatten
+    (`leicht(...)`). Oben überall eine helle Fase. In Hell ersetzt eine sandbraune Kante den
+    feinen Rand (nie Rand und Kante zugleich).
   - Knöpfe lassen sich ganz durchdrücken (Luka, 01.12.2026: „Definitiv B, ich mag den
     Schatten-Effekt“, Vorschau `2026-12-01-knopf-druck`): Sie sinken um die volle Kante, werden
     etwas dunkler und liegen innen oben im Schatten. Hinunter 50 ms, hoch 140 ms.
-  - Begrüßung eingeprägt (harte Kante darunter), Kranz als Medaille, „Zuletzt gemerkt“ steht
-    auf einem Regalbrett mit Preisschildchen, die Katze hat eine harte Schattenkante.
+  - Begrüßung eingeprägt (harte Kante darunter), die Katze hat eine harte Schattenkante.
+    Der Kranz steht ohne Medaille, Preise sind einfacher Text ohne Schildchen (Luka, 01.12.).
+  - „Zuletzt gemerkt“ ist eine Reihe zum seitlichen Wischen mit allem Gemerkten, am Ende
+    „Alle ansehen“. Jedes Bild gibt beim Antippen nach (`NachgebenStil`: 3 pt, etwas dunkler)
+    und öffnet die Detailansicht. Kein Regalbrett (Luka, 01.12.: „lenkt ab“).
+  - Ein gemerktes Produkt öffnet erst die Detailansicht (großes Foto, Preis, Shop,
+    Kurzbeschreibung, „Anzeige“), erst ihr Knopf führt zum Shop (Luka, 01.12.).
   - Wischen: Foto im Fach, drei verpackte Geschenke schräg hinter der Karte,
     „Anzeige“ als schräger heller Aufkleber mit dunkler Schrift (muss gut lesbar bleiben).
-  - Chat: Blasen mit Kante, Budget-Brett oben gerundet mit Schatten, Rille und dicke Griffe.
+  - Chat: Blasen mit dünner Kante, Budget-Brett oben gerundet mit Schatten, Rille und dicke Griffe.
   - Die Tab-Leiste bleibt die native von iOS (Liquid Glass), ebenso die Symbolknöpfe in der
     Navigationsleiste. Die dicke Leiste aus der Vorschau bräuchte eine eigene Leiste.
 

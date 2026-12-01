@@ -55,9 +55,8 @@ struct ZuhauseWischenListe: View {
                     VStack(spacing: 0) {
                         ForEach(Array(profile.enumerated()), id: \.element.id) { nummer, eintrag in
                             if nummer > 0 { Look.trenner }
-                            NavigationLink {
-                                WischZielView(ziel: WischZiel(personen: [WischPerson(eintrag)]))
-                            } label: {
+                            // erst das Profil-Menü, wie auf der Startseite (Luka, 01.12.2026)
+                            NavigationLink { ProfilView(profilID: eintrag.id) } label: {
                                 ZuhausePersonZeile(eintrag: eintrag)
                             }
                             .buttonStyle(.plain)
@@ -89,9 +88,8 @@ struct ZuhauseWischenListe: View {
                     Text(profile.isEmpty ? "Gespräch starten" : "Neue Person").font(.zuhause(.headline, .fett))
                         .foregroundStyle(Look.aufFokus)
                         .frame(maxWidth: .infinity, minHeight: 50)
-                        .background(Look.fokus, in: Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(DruckStil())
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 24)
@@ -157,10 +155,8 @@ struct ZuhausePersonZeile: View {
 }
 
 extension View {
-    /// Karte im Zuhause-Stil: Kartenfarbe, im Hellen mit feinem Rand (nie Rand und Schatten zugleich).
+    /// Karte im Zuhause-Stil: Kartenfarbe, dünne Kante und weicher Schatten (DESIGN.md 5).
     func zuhauseKarte(ecken: CGFloat) -> some View {
-        // Variante D: Kante statt Rand, dazu Fase und weicher Schatten (DESIGN.md 5)
-        self.dick(RoundedRectangle(cornerRadius: ecken), farbe: Look.karte, kante: Look.karteKante,
-                  hoehe: 9, schatten: true)
+        self.leicht(RoundedRectangle(cornerRadius: ecken), farbe: Look.karte, kante: Look.karteKante, schatten: 16)
     }
 }

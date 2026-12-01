@@ -92,10 +92,12 @@ public struct Karte: Codable, Equatable, Identifiable {
     public let beispielbild: Bool?
     /// Partnerlink mit Provision: zeigt „Anzeige“ (§ 5a Abs. 4 UWG). Fehlt bei alten Merkliste-Einträgen.
     public let anzeige: Bool?
+    /// Kurzbeschreibung aus dem Shop-Feed für die Detailansicht. Fehlt bei Ideenkarten und alten Einträgen.
+    public let beschreibung: String?
 
     public init(id: String, art: String, titel: String, preis: Double?, preisVon: Double?, preisBis: Double?,
                 bildURL: String?, emoji: String?, shop: String, link: String, tags: [String],
-                beispielbild: Bool? = nil, anzeige: Bool? = nil) {
+                beispielbild: Bool? = nil, anzeige: Bool? = nil, beschreibung: String? = nil) {
         self.id = id
         self.art = art
         self.titel = titel
@@ -109,10 +111,11 @@ public struct Karte: Codable, Equatable, Identifiable {
         self.tags = tags
         self.beispielbild = beispielbild
         self.anzeige = anzeige
+        self.beschreibung = beschreibung
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, art, titel, preis, emoji, shop, link, tags, beispielbild, anzeige
+        case id, art, titel, preis, emoji, shop, link, tags, beispielbild, anzeige, beschreibung
         case preisVon = "preis_von"
         case preisBis = "preis_bis"
         case bildURL = "bild_url"
