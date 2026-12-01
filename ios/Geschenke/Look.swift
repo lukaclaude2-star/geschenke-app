@@ -32,6 +32,57 @@ enum Look {
     static let licht = Color(hex: 0xEFB249)
     /// Trennlinie zwischen Zeilen
     static var trenner: some View { flaeche.frame(height: 1) }
+
+    // Unterkanten (Variante D, Luka 01.12.2026): Teile wirken dick wie Spielzeug. In Hell ersetzt
+    // eine sandbraune Kante den feinen Rand (DESIGN.md 5: nie Rand und Kante zugleich).
+    static var karteKante: Color { Color(hex: palette.hell ? 0xCDB892 : 0x2C1B0F) }
+    static var flaecheKante: Color { Color(hex: palette.hell ? 0xC4AD86 : 0x22150A) }
+    static var fokusKante: Color { Color(hex: palette.hell ? 0x566F2D : 0x7F8F2C) }
+    static let akzentKante = Color(hex: 0x8A4E12)
+    /// Helle Fase an der Oberkante, wie Licht auf einer Kante
+    static var fase: Color { palette.hell ? Color.white.opacity(0.55) : Color(hex: 0xF1E3C6).opacity(0.11) }
+    /// Weicher Espresso-Schatten unter großen Flächen (kein farbiger Schatten, DESIGN.md 2)
+    static let schatten = Color(hex: 0x0C0602).opacity(0.7)
+}
+
+extension View {
+    /// Fläche mit Unterkante, Fase oben und optional weichem Schatten (Variante D).
+    func dick<S: InsettableShape>(_ form: S, farbe: Color, kante: Color, hoehe: CGFloat,
+                                  schatten: Bool = false) -> some View {
+        self
+            .background(form.fill(farbe))
+            .overlay {
+                form.strokeBorder(Look.fase, lineWidth: 1.5)
+                    .mask(alignment: .top) { Rectangle().frame(height: 6) }
+                    .allowsHitTesting(false)
+            }
+            .background(
+                form.fill(kante).offset(y: hoehe)
+                    .shadow(color: schatten ? Look.schatten : .clear, radius: schatten ? 16 : 0, y: schatten ? 20 : 0)
+            )
+    }
+}
+
+/// Knopffläche, die beim Drücken um ihre Kante einsinkt (70 ms, nichts Federndes, DESIGN.md 6).
+struct DruckFlaeche: ViewModifier {
+    let farbe: Color
+    let kante: Color
+    let gedrueckt: Bool
+    var hoehe: CGFloat = 6
+
+    func body(content: Content) -> some View {
+        content
+            .background(Capsule().fill(farbe))
+            .overlay {
+                Capsule().strokeBorder(Look.fase, lineWidth: 1.5)
+                    .mask(alignment: .top) { Rectangle().frame(height: 6) }
+                    .allowsHitTesting(false)
+            }
+            .offset(y: gedrueckt ? hoehe - 1 : 0)
+            .background(Capsule().fill(kante).offset(y: hoehe))
+            .padding(.bottom, hoehe)
+            .animation(.easeOut(duration: 0.07), value: gedrueckt)
+    }
 }
 
 extension Color {
@@ -51,9 +102,7 @@ struct FokusKnopf: ButtonStyle {
             .font(.zuhause(.headline, .fett))
             .foregroundStyle(Look.aufFokus)
             .frame(maxWidth: .infinity, minHeight: 50)
-            .background(Look.fokus.opacity(configuration.isPressed ? 0.8 : 1), in: Capsule())
-            .scaleEffect(configuration.isPressed ? 0.98 : 1)
-            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+            .modifier(DruckFlaeche(farbe: Look.fokus, kante: Look.fokusKante, gedrueckt: configuration.isPressed))
     }
 }
 
@@ -63,10 +112,26 @@ struct RandKnopf: ButtonStyle {
             .font(.zuhause(.headline, .fett))
             .foregroundStyle(Look.text)
             .frame(maxWidth: .infinity, minHeight: 50)
-            .background(Look.karte.opacity(configuration.isPressed ? 0.7 : 1), in: Capsule())
-            .overlay(Capsule().stroke(Look.linie, lineWidth: 1))
-            .scaleEffect(configuration.isPressed ? 0.98 : 1)
-            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+            .modifier(DruckFlaeche(farbe: Look.karte, kante: Look.karteKante, gedrueckt: configuration.isPressed))
+    }
+}
+
+/// Kleiner Knopf beliebiger Breite mit Kante, z. B. „Gespräch starten“ in der Hauptkarte.
+struct DruckStil: ButtonStyle {
+    var farbe = Look.fokus
+    var kante = Look.fokusKante
+    var hoehe: CGFloat = 6
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .modifier(DruckFlaeche(farbe: farbe, kante: kante, gedrueckt: configuration.isPressed, hoehe: hoehe))
+    }
+}
+
+extension View {
+    /// Eingeprägte Überschrift: harte dunkle Kante darunter, kein Leuchten (Variante D).
+    func gepraegt() -> some View {
+        shadow(color: Look.palette.hell ? Look.karteKante : Color(hex: 0x0C0703), radius: 0, y: Look.palette.hell ? 2 : 3)
     }
 }
 

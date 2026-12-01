@@ -16,7 +16,15 @@ struct ZuhauseWischView: View {
     @State private var ausgepackt: Set<String> = []
     @State private var trefferIDs: Set<String> = []
     @State private var bewertet: Set<String> = []
-    @State private var entscheidungen = 0
+    @State private var gemerkt = 0
+    @State private var weitergeschoben = 0
+    /// Merken über den Knopf: die Pille knallt auf die Karte, bevor sie fliegt.
+    @State private var knallID: String?
+    @State private var knallGross = true
+    @State private var knallVibriert = false
+    @State private var zucken: CGFloat = 0
+    @State private var funken = 0
+    @State private var funkenOrt = UnitPoint(x: 0.3, y: 0.12)
     @State private var zeigeGelernt = false
     @State private var zeigeMerkliste = false
     @State private var zeigeSoEntstehen = false
@@ -32,7 +40,7 @@ struct ZuhauseWischView: View {
                 Text(hinweis).font(.zuhause(.footnote, .halbfett)).foregroundStyle(Look.preis)
             }
             ZStack {
-                if modell.stapel.isEmpty { leer }
+                if modell.stapel.isEmpty { leer } else { StapelDeko() }
                 // Drei Karten: die dritte liegt unsichtbar bereit und blendet beim Wegwerfen ein
                 let oben = Array(modell.stapel.prefix(3))
                 ForEach(oben.reversed()) { eintrag in
@@ -40,6 +48,12 @@ struct ZuhauseWischView: View {
                 }
             }
             .frame(maxHeight: .infinity)
+            .overlay {
+                GeometryReader { geo in
+                    Funken(ausloeser: funken)
+                        .position(x: geo.size.width * funkenOrt.x, y: geo.size.height * funkenOrt.y)
+                }
+            }
             // Platz für das herausschauende Geschenk, damit es nicht an den Knöpfen klebt
             .padding(.bottom, 14)
             // Die Geste hängt am Stapel: Wer während Flug oder Auspacken zieht, übernimmt sofort
@@ -52,17 +66,15 @@ struct ZuhauseWischView: View {
                         Label("weiter", systemImage: "xmark")
                             .font(.zuhause(.headline, .fett)).foregroundStyle(Look.text)
                             .frame(maxWidth: .infinity, minHeight: 52)
-                            .background(Look.karte, in: Capsule())
-                            .overlay(Capsule().stroke(Look.linie, lineWidth: 1))
                     }
+                    .buttonStyle(DruckStil(farbe: Look.karte, kante: Look.karteKante))
                     Button { wegOben(ja: true) } label: {
                         Label("merken", systemImage: "heart.fill")
                             .font(.zuhause(.headline, .fett)).foregroundStyle(Look.aufFokus)
                             .frame(maxWidth: .infinity, minHeight: 52)
-                            .background(Look.fokus, in: Capsule())
                     }
+                    .buttonStyle(DruckStil())
                 }
-                .buttonStyle(.plain)
                 .labelStyle(.titleAndIcon)
             }
         }
@@ -72,7 +84,9 @@ struct ZuhauseWischView: View {
         .zuhauseHintergrund()
         .navigationTitle(modell.titel)
         .navigationBarTitleDisplayMode(.inline)
-        .sensoryFeedback(.impact(weight: .light), trigger: entscheidungen)
+        // Merken spürt man deutlicher als Weiter (DESIGN.md 6)
+        .sensoryFeedback(.impact(weight: .medium), trigger: gemerkt)
+        .sensoryFeedback(.impact(weight: .light), trigger: weitergeschoben)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 // § 5b Abs. 2 UWG: Hauptkriterien der Reihenfolge direkt bei den Ergebnissen.
@@ -136,6 +150,8 @@ struct ZuhauseWischView: View {
                      fuer: modell.istSammel ? modell.name(eintrag.person) : nil)
             .overlay { verpackung(eintrag, rang: rang, name: person.name) }
             .overlay(alignment: .top) { if istOben { stempel } }
+            .overlay(alignment: .topLeading) { if istOben && knallID == eintrag.id { knallPille } }
+            .modifier(Zucken(anteil: istOben ? zucken : 0))
             .scaleEffect(istOben ? 1 : 0.96 + 0.04 * folgt)
             .offset(y: istOben ? 0 : 20 * (1 - folgt))
             .offset(istOben && !bewegungReduziert ? versatz : .zero)
@@ -169,6 +185,18 @@ struct ZuhauseWischView: View {
         } else {
             Verpackung(offen: Double(zug), auspacken: 0, name: anhaenger, ruhig: bewegungReduziert)
         }
+    }
+
+    private var knallPille: some View {
+        Text("merken").font(.zuhause(.title3, .extrafett)).foregroundStyle(Look.aufFokus)
+            .padding(.horizontal, 16).padding(.vertical, 6)
+            .modifier(DruckFlaeche(farbe: Look.fokus, kante: Look.fokusKante, gedrueckt: false, hoehe: 4))
+            .rotationEffect(.degrees(-8))
+            .scaleEffect(knallGross ? 2 : 1)
+            .opacity(knallGross ? 0 : 1)
+            .padding(24)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 
     private var stempel: some View {
@@ -225,6 +253,10 @@ struct ZuhauseWischView: View {
                 let weit = wert.translation.width
                 let schwung = wert.predictedEndTranslation.width
                 if weit > schwelle || schwung > schwelle * 2.6 {
+                    if !bewegungReduziert {
+                        funkenOrt = UnitPoint(x: 0.85, y: 0.4)
+                        funken += 1
+                    }
                     weg(karte, ja: true, fingerTempo: wert.velocity)
                 } else if weit < -schwelle || schwung < -schwelle * 2.6 {
                     weg(karte, ja: false, fingerTempo: wert.velocity)
@@ -242,21 +274,65 @@ struct ZuhauseWischView: View {
     private func wegOben(ja: Bool) {
         allesBeenden()
         guard let karte = modell.stapel.first else { return }
-        weg(karte, ja: ja)
+        if ja && !bewegungReduziert { merkenMitKnall(karte) } else { weg(karte, ja: ja) }
+    }
+
+    /// Hat sich der Stapel während des Knalls geändert (Nachladen, Umsortieren), darf die alte
+    /// Kennung nicht stehen bleiben, sonst blockiert sie jedes weitere Merken.
+    private func knallAbbrechen(_ karte: StapelKarte) {
+        guard knallID == karte.id, wischt == nil else { return }
+        ohneAnimation {
+            knallID = nil
+            zucken = 0
+        }
+    }
+
+    /// Pille knallt auf die Karte (150 ms), Funken und Vibration, Karte zuckt (120 ms), dann fliegt sie.
+    private func merkenMitKnall(_ karte: StapelKarte) {
+        guard wischt == nil, knallID == nil else { return }
+        ohneAnimation {
+            knallID = karte.id
+            knallGross = true
+            knallVibriert = false
+        }
+        DispatchQueue.main.async {
+            withAnimation(.easeOut(duration: 0.15)) { knallGross = false }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+            guard knallID == karte.id, wischt == nil else { knallAbbrechen(karte); return }
+            gemerkt += 1
+            knallVibriert = true
+            funkenOrt = UnitPoint(x: 0.3, y: 0.12)
+            funken += 1
+            withAnimation(.linear(duration: 0.12)) { zucken = 1 }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
+                guard knallID == karte.id, wischt == nil else { knallAbbrechen(karte); return }
+                ohneAnimation { zucken = 0 }
+                weg(karte, ja: true, gespuert: true)
+            }
+        }
     }
 
     /// Bringt laufenden Flug und laufendes Auspacken sofort ans Ende; ein Treffer, der oben liegt
     /// und noch gar nicht angefangen hat, verliert seine Verpackung ohne Ablauf.
     private func allesBeenden() {
+        // Ein laufender Knall wird sofort zur fertigen Entscheidung
+        if let id = knallID, wischt == nil, let karte = modell.stapel.first, karte.id == id {
+            ohneAnimation { zucken = 0 }
+            weg(karte, ja: true, gespuert: knallVibriert)
+        }
         flugAbschliessen()
         auspackenBeenden()
         if let oben = modell.stapel.first, bleibtVerpackt(oben) { ausgepackt.insert(oben.id) }
     }
 
-    private func weg(_ karte: StapelKarte, ja: Bool, fingerTempo: CGSize = .zero) {
+    /// `gespuert`: Der Knall hat schon vibriert.
+    private func weg(_ karte: StapelKarte, ja: Bool, fingerTempo: CGSize = .zero, gespuert: Bool = false) {
         guard wischt == nil, modell.stapel.first?.id == karte.id else { return }
         if bleibtVerpackt(karte) { ausgepackt.insert(karte.id) }
-        entscheidungen += 1
+        if !gespuert {
+            if ja { gemerkt += 1 } else { weitergeschoben += 1 }
+        }
         let zielX: CGFloat = ja ? 560 : -560
         let rest = abs(zielX - versatz.width)
         let geschwindigkeit = max(abs(fingerTempo.width), 1300)
@@ -281,6 +357,7 @@ struct ZuhauseWischView: View {
             }
             versatz = .zero
             wischt = nil
+            knallID = nil
         }
     }
 
@@ -353,12 +430,13 @@ struct ZuhauseKarte: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ZuhauseFoto(karte: karte, ecken: 16)
+                .overlay { FotoFach(ecken: 16) }
                 .overlay(alignment: .topLeading) {
                     if karte.istIdee { Abzeichen(text: "Idee", gefuellt: true).padding(10) }
                 }
                 // Partnerlink: als Werbung erkennbar direkt an der Karte (§ 5a Abs. 4 UWG).
                 .overlay(alignment: .topTrailing) {
-                    if karte.istAnzeige { Abzeichen(text: "Anzeige").padding(10) }
+                    if karte.istAnzeige { AnzeigeAufkleber().padding(10) }
                 }
                 .padding([.horizontal, .top], 12)
                 .frame(maxHeight: .infinity)
@@ -367,6 +445,8 @@ struct ZuhauseKarte: View {
                 Text(karte.titel).font(.zuhause(.headline, .halbfett)).foregroundStyle(Look.text).lineLimit(2)
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(karte.preisText).font(.zuhause(.subheadline, .extrafett)).foregroundStyle(Look.preis)
+                        .padding(.horizontal, 8).padding(.vertical, 2)
+                        .dick(Capsule(), farbe: Look.flaeche, kante: Look.flaecheKante, hoehe: 3)
                     if !karte.versandHinweis.isEmpty {
                         Text(karte.versandHinweis).font(.zuhause(.caption)).foregroundStyle(Look.leise).fixedSize()
                     }
@@ -385,7 +465,113 @@ struct ZuhauseKarte: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // Kein clipShape danach: es würde Kante und Schatten abschneiden
         .zuhauseKarte(ecken: 24)
-        .clipShape(RoundedRectangle(cornerRadius: 24))
+    }
+}
+
+/// Das Foto liegt in einem Fach: Schatten innen oben, helle Kante unten (Variante D).
+struct FotoFach: View {
+    let ecken: CGFloat
+
+    var body: some View {
+        let form = RoundedRectangle(cornerRadius: ecken)
+        ZStack {
+            form.stroke(Color(hex: 0x3C230F).opacity(0.42), lineWidth: 10)
+                .blur(radius: 5)
+                .offset(y: 5)
+            form.strokeBorder(Look.fase, lineWidth: 1.5)
+                .mask(alignment: .bottom) { Rectangle().frame(height: 6) }
+        }
+        .clipShape(form)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Partnerlink-Hinweis als schräger Aufkleber: dunkle Schrift auf hellem Papier, gut lesbar
+/// auch auf dem Creme-Foto (§ 5a Abs. 4 UWG).
+struct AnzeigeAufkleber: View {
+    var body: some View {
+        Text("Anzeige")
+            .font(.zuhause(.caption, .fett))
+            .foregroundStyle(Color(hex: 0x23160C))
+            .padding(.horizontal, 9).padding(.vertical, 3)
+            .dick(RoundedRectangle(cornerRadius: 5), farbe: Color(hex: Look.palette.hell ? 0xFBF1DE : 0xF6E7C8),
+                  kante: Color(hex: 0xB9A27E), hoehe: 2)
+            .rotationEffect(.degrees(4))
+    }
+}
+
+/// Drei verpackte Geschenke schräg hinter der Wischkarte: der Stapel hat sichtbar Tiefe.
+struct StapelDeko: View {
+    var body: some View {
+        let hell = Look.palette.hell
+        ZStack {
+            paket(farbe: Color(hex: 0x5B7432), kante: Color(hex: 0x3F5222), winkel: -7)
+            paket(farbe: Look.akzent, kante: Look.akzentKante, winkel: 8)
+            paket(farbe: Color(hex: hell ? 0xBE4A2E : 0xC9573A), kante: Color(hex: 0x8E3B26), winkel: -4.5)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func paket(farbe: Color, kante: Color, winkel: Double) -> some View {
+        let form = RoundedRectangle(cornerRadius: 24)
+        return form.fill(farbe)
+            .overlay {
+                // Kreuzband in Creme
+                ZStack {
+                    Look.creme.frame(width: 22)
+                    Look.creme.frame(height: 22)
+                }
+                .clipShape(form)
+            }
+            .background(form.fill(kante).offset(y: 7))
+            .padding(.horizontal, 14).padding(.vertical, 24)
+            .rotationEffect(.degrees(winkel))
+    }
+}
+
+/// Kurzes Zucken der Karte beim Merken: hin und her, schnell ausklingend, nichts Federndes.
+struct Zucken: GeometryEffect {
+    var anteil: CGFloat
+    var animatableData: CGFloat {
+        get { anteil }
+        set { anteil = newValue }
+    }
+
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        let x = sin(anteil * .pi * 4) * 6 * (1 - anteil)
+        return ProjectionTransform(CGAffineTransform(translationX: x, y: 0))
+    }
+}
+
+/// Funken in Limette, Kupfer und Lampengelb beim Merken (fliegen 350 ms nach außen und verblassen).
+struct Funken: View {
+    let ausloeser: Int
+    @State private var fortschritt: CGFloat = 1
+
+    var body: some View {
+        let farben = [Look.fokus, Look.akzent, Look.licht]
+        ZStack {
+            ForEach(0..<14, id: \.self) { nummer in
+                let winkel = Double(nummer) / 14 * 2 * .pi
+                let weite: CGFloat = nummer.isMultiple(of: 3) ? 110 : 80
+                Capsule().fill(farben[nummer % 3])
+                    .frame(width: 4, height: 11)
+                    .rotationEffect(.radians(winkel + .pi / 2))
+                    .offset(x: cos(winkel) * weite * fortschritt, y: sin(winkel) * weite * fortschritt)
+            }
+        }
+        .opacity(Double(1 - fortschritt))
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .onChange(of: ausloeser) {
+            ohneAnimation { fortschritt = 0 }
+            DispatchQueue.main.async {
+                withAnimation(.easeOut(duration: 0.35)) { fortschritt = 1 }
+            }
+        }
     }
 }
