@@ -1,5 +1,5 @@
 {
-  "stand": "05.11.2026",
+  "stand": "01.12.2026",
   "angaben": {
     "name": "[Vor- und Nachname]",
     "strasse": "[Straße und Hausnummer]",
@@ -31,13 +31,13 @@
         {
           "ueberschrift": "Verbraucherstreitbeilegung",
           "absaetze": [
-            "Ich bin nicht bereit und nicht verpflichtet, an Streitbeilegungsverfahren vor einer Verbraucherschlichtungsstelle teilzunehmen."
+            "Wir sind nicht bereit und nicht verpflichtet, an Streitbeilegungsverfahren vor einer Verbraucherschlichtungsstelle teilzunehmen."
           ]
         },
         {
           "ueberschrift": "Links zu Shops",
           "absaetze": [
-            "Die App zeigt Produkte und Links fremder Shops. Für deren Inhalte, Preise, Lieferung und Kaufabwicklung ist allein der jeweilige Shop verantwortlich. Erfahre ich von einem rechtswidrigen Inhalt, entferne ich den Link."
+            "Die App zeigt Produkte und Links fremder Shops. Für deren Inhalte, Preise, Lieferung und Kaufabwicklung ist allein der jeweilige Shop verantwortlich. Erfahren wir von einem rechtswidrigen Inhalt, entfernen wir den Link."
           ]
         }
       ]
@@ -51,7 +51,7 @@
           "absaetze": [
             "- Kein Konto, kein Login, keine Werbe-Tracker, keine Analyse-Dienste.",
             "- Deine Leute, deine Merkliste und alles Gelernte speichert die App nur auf deinem iPhone.",
-            "- Für Vorschläge schickt die App, was du über die Person erzählst, samt dem beim Wischen Gelernten an meinen Server und von dort an einen KI-Dienst. Ich speichere davon nichts.",
+            "- Für Vorschläge schickt die App, was du über die Person erzählst, samt dem beim Wischen Gelernten an unseren Server und von dort an einen KI-Dienst. Wir speichern davon nichts.",
             "- Bevor das zum ersten Mal passiert, fragt die App dich. Du kannst die Zustimmung jederzeit in den Einstellungen widerrufen."
           ]
         },
@@ -66,12 +66,12 @@
           "ueberschrift": "Was nur auf deinem iPhone liegt",
           "absaetze": [
             "Gespeicherte Personen (Name oder Spitzname, Wünsche, Ausschlüsse, Budget, freiwillig der Geburtstag), die Merkliste, was die App beim Wischen gelernt hat, schon gesehene Vorschläge, deine Einstellungen und ob du der Übertragung an die KI zugestimmt hast.",
-            "Diese Daten liegen im Speicher der App. Ich habe darauf keinen Zugriff. Nutzt du iCloud- oder Computer-Backups deines iPhones, sind sie dort mitgesichert.",
+            "Diese Daten liegen im Speicher der App. Wir haben darauf keinen Zugriff. Nutzt du iCloud- oder Computer-Backups deines iPhones, sind sie dort mitgesichert.",
             "Löschen kannst du alles unter Einstellungen → Alle Daten löschen, einzelne Personen und Merkliste-Einträge direkt in der App, oder indem du die App löschst."
           ]
         },
         {
-          "ueberschrift": "Was die App an meinen Server schickt",
+          "ueberschrift": "Was die App an unseren Server schickt",
           "absaetze": [
             "- Beim Start: eine kurze Statusabfrage, ob der Server wach ist. Dabei fallen nur technische Verbindungsdaten an.",
             "- Im Gespräch: deine Antworten und die bisherigen Fragen, damit die nächste Frage passt.",
@@ -84,7 +84,7 @@
         {
           "ueberschrift": "KI-Dienst Groq",
           "absaetze": [
-            "Gesprächsfragen, Profile und Ideenkarten erzeugt ein Sprachmodell. Dafür schickt mein Server den Text der Anfrage an Groq, Inc., USA ([Datenschutz bei Groq](https://groq.com/privacy-policy)). Groq erfährt dabei nicht, von welchem Gerät die Anfrage kommt.",
+            "Gesprächsfragen, Profile und Ideenkarten erzeugt ein Sprachmodell. Dafür schickt unser Server den Text der Anfrage an Groq, Inc., USA ([Datenschutz bei Groq](https://groq.com/privacy-policy)). Groq erfährt dabei nicht, von welchem Gerät die Anfrage kommt.",
             "Groq speichert Anfragen nach eigenen Angaben standardmäßig nicht. Zur Fehlersuche und zur Abwehr von Missbrauch kann Groq Ein- und Ausgaben bis zu 30 Tage protokollieren. Die Daten liegen dann in den USA.",
             "Die Übermittlung in die USA stützt sich auf die Standardvertragsklauseln der EU-Kommission (Art. 46 Abs. 2 lit. c DSGVO), die Groq in seinem Auftragsverarbeitungsvertrag vorsieht.",
             "Bitte schreib keine vollständigen Namen, Adressen, Telefonnummern oder Angaben zur Gesundheit in das Gespräch. Für gute Vorschläge reicht zum Beispiel „meine Oma, 70, gärtnert gern“."
@@ -101,21 +101,21 @@
           "ueberschrift": "Schutz vor Missbrauch",
           "absaetze": [
             "Damit niemand den Server mit Anfragen überflutet, zählt er Anfragen je Verbindung. Dafür bildet er aus deiner IP-Adresse einen Hash mit einem geheimen Schlüssel, der bei jedem Neustart neu entsteht. Die IP-Adresse selbst wird nicht gespeichert, der Zähler liegt nur im Arbeitsspeicher und verfällt spätestens nach einem Tag.",
-            "Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO. Mein berechtigtes Interesse ist, dass die App für alle erreichbar bleibt."
+            "Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO. Unser berechtigtes Interesse ist, dass die App für alle erreichbar bleibt."
           ]
         },
         {
           "ueberschrift": "Produktfotos und Shops",
           "absaetze": [
-            "Produktfotos lädt die App direkt vom Server des jeweiligen Shops. Wie bei jeder Webseite erhält der Shop dabei deine IP-Adresse und technische Angaben wie die iOS-Version. Ich binde die Fotos so ein, statt sie zu kopieren, weil die Rechte an den Fotos bei den Shops liegen. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO.",
-            "Beispielfotos auf Ideenkarten (von Pixabay) liegen auf meinem Server.",
+            "Produktfotos lädt die App direkt vom Server des jeweiligen Shops. Wie bei jeder Webseite erhält der Shop dabei deine IP-Adresse und technische Angaben wie die iOS-Version. Wir binden die Fotos so ein, statt sie zu kopieren, weil die Rechte an den Fotos bei den Shops liegen. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO.",
+            "Beispielfotos auf Ideenkarten (von Pixabay) liegen auf unserem Server.",
             "Tippst du auf „Im Shop öffnen“, öffnet sich die Seite des Shops im Browser. Ab dann gilt die Datenschutzerklärung des Shops. Bei Partnerlinks setzt das Partnernetzwerk (zum Beispiel Awin oder Amazon) dort meist ein Cookie, damit der Shop die Provision zuordnen kann. Das passiert im Browser, nicht in der App."
           ]
         },
         {
           "ueberschrift": "Apple",
           "absaetze": [
-            "Die App bekommst du über den App Store von Apple. Dafür gelten die Datenschutzbestimmungen von Apple. Hast du in iOS „Mit App-Entwicklern teilen“ eingeschaltet, erhalte ich von Apple anonyme Absturzberichte und Nutzungsstatistiken, die ich keiner Person zuordnen kann.",
+            "Die App bekommst du über den App Store von Apple. Dafür gelten die Datenschutzbestimmungen von Apple. Hast du in iOS „Mit App-Entwicklern teilen“ eingeschaltet, erhalten wir von Apple anonyme Absturzberichte und Nutzungsstatistiken, die wir keiner Person zuordnen können.",
             "Die App nutzt kein Tracking über Apps und Webseiten anderer Anbieter hinweg."
           ]
         },
@@ -129,7 +129,7 @@
         {
           "ueberschrift": "Speicherdauer",
           "absaetze": [
-            "- Mein Server: keine dauerhafte Speicherung von Gesprächen oder Profilen.",
+            "- Unser Server: keine dauerhafte Speicherung von Gesprächen oder Profilen.",
             "- Zähler gegen Missbrauch: höchstens ein Tag, nur im Arbeitsspeicher.",
             "- Groq: siehe oben, höchstens 30 Tage.",
             "- Render: technische Protokolle für kurze Zeit nach den Regeln von Render.",
@@ -140,8 +140,8 @@
           "ueberschrift": "Deine Rechte",
           "absaetze": [
             "Du hast das Recht auf Auskunft (Art. 15 DSGVO), Berichtigung (Art. 16), Löschung (Art. 17), Einschränkung der Verarbeitung (Art. 18), Datenübertragbarkeit (Art. 20) und Widerspruch gegen Verarbeitungen auf Grundlage von Art. 6 Abs. 1 lit. f (Art. 21). Eine erteilte Zustimmung kannst du jederzeit widerrufen.",
-            "Weil mein Server nichts dauerhaft speichert, kann ich dir einzelne Anfragen in der Regel nicht zuordnen (Art. 11 DSGVO). Deine gespeicherten Daten siehst und löschst du direkt in der App.",
-            "Schreib mir für alle Fragen an [{{email}}](mailto:{{email}}).",
+            "Weil unser Server nichts dauerhaft speichert, können wir dir einzelne Anfragen in der Regel nicht zuordnen (Art. 11 DSGVO). Deine gespeicherten Daten siehst und löschst du direkt in der App.",
+            "Schreib uns bei allen Fragen an [{{email}}](mailto:{{email}}).",
             "Außerdem hast du das Recht auf Beschwerde bei einer Datenschutz-Aufsichtsbehörde (Art. 77 DSGVO), zum Beispiel bei der Landesbeauftragten für Datenschutz und Informationsfreiheit Nordrhein-Westfalen ([www.ldi.nrw.de](https://www.ldi.nrw.de))."
           ]
         },
@@ -154,7 +154,7 @@
         {
           "ueberschrift": "Änderungen",
           "absaetze": [
-            "Ändert sich die App, passe ich diese Erklärung an. Stand: {{stand}}"
+            "Ändert sich die App, passen wir diese Erklärung an. Stand: {{stand}}"
           ]
         }
       ]
@@ -181,7 +181,7 @@
         {
           "ueberschrift": "Wie die App Geld verdient",
           "absaetze": [
-            "Die App ist kostenlos. Manche Links sind Partnerlinks: Kaufst du darüber, zahlt der Shop mir eine Provision. Für dich ändert sich am Preis nichts. Karten mit Partnerlink tragen das Abzeichen „Anzeige“."
+            "Die App ist kostenlos. Manche Links sind Partnerlinks: Kaufst du darüber, zahlt der Shop uns eine Provision. Für dich ändert sich am Preis nichts. Karten mit Partnerlink tragen das Abzeichen „Anzeige“."
           ]
         },
         {
@@ -199,7 +199,7 @@
         {
           "ueberschrift": "Kauf",
           "absaetze": [
-            "Ich verkaufe nichts selbst. Ein Kauf kommt nur zwischen dir und dem Shop zustande, zu dessen Bedingungen."
+            "Wir verkaufen nichts selbst. Ein Kauf kommt nur zwischen dir und dem Shop zustande, zu dessen Bedingungen."
           ]
         },
         {
@@ -229,7 +229,7 @@
         {
           "ueberschrift": "Kontakt",
           "absaetze": [
-            "Fragen, Fehler oder Wünsche? Schreib mir an [{{email}}](mailto:{{email}}). Ich antworte in der Regel innerhalb weniger Tage."
+            "Fragen, Fehler oder Wünsche? Schreib uns an [{{email}}](mailto:{{email}}). Wir antworten in der Regel innerhalb weniger Tage."
           ]
         },
         {
