@@ -79,6 +79,16 @@ final class RechtTests: XCTestCase {
         """
         let karte = try JSONDecoder().decode(Karte.self, from: Data(json.utf8))
         XCTAssertFalse(karte.istAnzeige)
+        // alte Merkliste-Einträge ohne Beschreibung lassen sich weiter lesen
+        XCTAssertNil(karte.beschreibung)
+    }
+
+    func testKarteMitBeschreibung() throws {
+        let json = """
+        {"id": "a", "art": "produkt", "titel": "T", "preis": 5, "bild_url": null, "shop": "S",
+         "link": "https://x.de/a", "tags": [], "beschreibung": "Kurz und gut."}
+        """
+        XCTAssertEqual(try JSONDecoder().decode(Karte.self, from: Data(json.utf8)).beschreibung, "Kurz und gut.")
     }
 
     func testKarteMitAnzeige() throws {

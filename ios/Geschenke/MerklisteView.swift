@@ -10,6 +10,7 @@ struct MerklisteView: View {
     /// Knopf „Zum Wischen“ bei leerer Liste: Reiter wechseln oder Blatt schließen.
     var zumWischen: (() -> Void)?
     @State private var frageLoeschen = false
+    @State private var detail: UUID?
 
     private var ordnung: MerkOrdnung { MerkOrdnung.aus(zustand.daten.merkOrdnung) }
 
@@ -46,6 +47,11 @@ struct MerklisteView: View {
         .animation(.easeOut(duration: 0.25), value: liste)
         .zuhauseHintergrund()
         .navigationTitle("")
+        .navigationDestination(item: $detail) { id in
+            if let eintrag = zustand.daten.merkliste.first(where: { $0.id == id }) {
+                ProduktDetailView(eintrag: eintrag)
+            }
+        }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if !liste.isEmpty {
@@ -118,13 +124,13 @@ struct MerklisteView: View {
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             if let zumWischen {
-                Button("Zum Wischen", action: zumWischen)
-                    .font(.zuhause(.headline, .fett))
-                    .foregroundStyle(Look.aufFokus)
-                    .padding(.horizontal, 24).frame(minHeight: 46)
-                    .background(Look.fokus, in: Capsule())
-                    .buttonStyle(.plain)
-                    .padding(.top, 4)
+                Button(action: zumWischen) {
+                    Text("Zum Wischen").font(.zuhause(.headline, .fett))
+                        .foregroundStyle(Look.aufFokus)
+                        .padding(.horizontal, 24).frame(minHeight: 46)
+                }
+                .buttonStyle(DruckStil())
+                .padding(.top, 4)
             }
         }
         .frame(maxWidth: .infinity)
@@ -155,9 +161,8 @@ struct MerklisteView: View {
     }
 
     private func zeile(_ eintrag: MerkEintrag) -> some View {
-        Button {
-            if let url = eintrag.karte.sichererLink { oeffnen(url) }
-        } label: {
+        // erst die Detailansicht, dann der Shop (Luka, 01.12.2026)
+        Button { detail = eintrag.id } label: {
             zeilenInhalt(eintrag)
         }
         .buttonStyle(.plain)

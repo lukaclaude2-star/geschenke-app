@@ -63,6 +63,35 @@ extension View {
     }
 }
 
+extension View {
+    /// Nicht drückbare Fläche: dünne Kante und weicher Schatten. Dick sind nur Knöpfe, damit man
+    /// sieht, was sich drücken lässt (Luka, 01.12.2026). `schatten` ist der Radius, 0 = keiner.
+    func leicht<S: InsettableShape>(_ form: S, farbe: Color, kante: Color, schatten: CGFloat = 12) -> some View {
+        self
+            .background(form.fill(farbe))
+            .overlay {
+                form.strokeBorder(Look.fase, lineWidth: 1.5)
+                    .mask(alignment: .top) { Rectangle().frame(height: 6) }
+                    .allowsHitTesting(false)
+            }
+            .background(
+                form.fill(kante).offset(y: 2)
+                    .shadow(color: Look.schatten.opacity(Look.palette.hell ? 0.35 : 0.9),
+                            radius: schatten, y: schatten * 0.6)
+            )
+    }
+}
+
+/// Antippbares Bild: gibt beim Drücken kurz nach (sinkt 3 pt, wird etwas dunkler), wie ein Knopf.
+struct NachgebenStil: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .brightness(configuration.isPressed ? -0.06 : 0)
+            .offset(y: configuration.isPressed ? 3 : 0)
+            .animation(.easeOut(duration: configuration.isPressed ? 0.05 : 0.14), value: configuration.isPressed)
+    }
+}
+
 /// Knopffläche, die sich beim Drücken ganz durchdrücken lässt (Luka, 01.12.2026: Variante B):
 /// Sie sinkt um die volle Kante, wird etwas dunkler und liegt innen oben im Schatten. Schnell
 /// hinunter (50 ms), ruhiger hoch (140 ms), nichts Federndes (DESIGN.md 6).

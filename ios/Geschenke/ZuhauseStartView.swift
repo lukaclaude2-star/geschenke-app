@@ -80,11 +80,7 @@ struct ZuhauseStartView: View {
     private func anlassZeile(_ anlass: Anlass) -> some View {
         HStack(spacing: 10) {
             Image(anlass.art == .weihnachten ? "coco-kranz" : "coco-stapel")
-                .resizable().scaledToFit().frame(width: 40, height: 40)
-                .padding(5)
-                // Medaille mit Kante (Variante D)
-                .dick(Circle(), farbe: Look.flaeche, kante: Look.flaecheKante, hoehe: 5)
-                .padding(.bottom, 5)
+                .resizable().scaledToFit().frame(width: 44, height: 44)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 Text(tageText(anlass)).font(.zuhause(.headline, .fett))
@@ -120,33 +116,49 @@ struct ZuhauseStartView: View {
                 Text("Noch nichts gemerkt. Was du beim Wischen nach rechts schiebst, landet hier.")
                     .font(.zuhause(.subheadline)).foregroundStyle(Look.leise)
             } else {
-                // Die Fotos stehen auf einem Regalbrett, die Preise hängen als Schildchen an der Kante
-                VStack(spacing: 0) {
-                    HStack(alignment: .bottom, spacing: 10) {
-                        ForEach(zuerst.prefix(3)) { eintrag in
-                            ZuhauseFoto(karte: eintrag.karte, ecken: 10).aspectRatio(1, contentMode: .fit)
-                                .frame(maxWidth: .infinity)
+                // Seitlich wischen durch alles Gemerkte; Antippen öffnet die Detailansicht (Luka, 01.12.2026)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(alignment: .top, spacing: 12) {
+                        ForEach(zuerst) { eintrag in
+                            NavigationLink { ProduktDetailView(eintrag: eintrag) } label: {
+                                gemerktKachel(eintrag)
+                            }
+                            .buttonStyle(NachgebenStil())
+                            .accessibilityLabel("\(eintrag.karte.titel), \(eintrag.karte.preisText)")
                         }
-                        ForEach(0..<max(0, 3 - liste.count), id: \.self) { _ in Color.clear.frame(maxWidth: .infinity) }
-                    }
-                    .padding(.horizontal, 8)
-                    RegalBrett()
-                    HStack(spacing: 10) {
-                        ForEach(zuerst.prefix(3)) { eintrag in
-                            Text(eintrag.karte.preisText).font(.zuhause(.caption, .fett)).foregroundStyle(Look.preis)
-                                .padding(.horizontal, 8).padding(.vertical, 2)
-                                .dick(Capsule(), farbe: Look.karte, kante: Look.karteKante, hoehe: 3)
-                                .frame(maxWidth: .infinity)
+                        Button { reiter = .merkliste } label: {
+                            VStack(spacing: 4) {
+                                Image(systemName: "arrow.right").font(.headline)
+                                Text("Alle ansehen").font(.zuhause(.footnote, .fett))
+                            }
+                            .foregroundStyle(Look.text)
+                            .frame(width: Self.kachel, height: Self.kachel)
+                            .leicht(RoundedRectangle(cornerRadius: 12), farbe: Look.karte, kante: Look.karteKante, schatten: 6)
                         }
-                        ForEach(0..<max(0, 3 - liste.count), id: \.self) { _ in Color.clear.frame(maxWidth: .infinity) }
+                        .buttonStyle(NachgebenStil())
                     }
-                    .padding(.horizontal, 8)
-                    .padding(.top, -6)
-                    .padding(.bottom, 3)
+                    .padding(.horizontal, 4)
+                    .padding(.bottom, 10)
                 }
+                // Schatten der Kacheln nicht abschneiden
+                .scrollClipDisabled()
             }
         }
         .padding(.horizontal, 4)
+    }
+
+    private static let kachel: CGFloat = 104
+
+    private func gemerktKachel(_ eintrag: MerkEintrag) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ZuhauseFoto(karte: eintrag.karte, ecken: 12)
+                .opacity(eintrag.gekauft ? 0.55 : 1)
+                .frame(width: Self.kachel, height: Self.kachel)
+                .shadow(color: Look.schatten.opacity(Look.palette.hell ? 0.3 : 0.8), radius: 6, y: 4)
+            Text(eintrag.karte.preisText).font(.zuhause(.caption, .fett)).foregroundStyle(Look.preis)
+                .padding(.leading, 2)
+        }
+        .frame(width: Self.kachel, alignment: .leading)
     }
 
     private var profile: some View {
@@ -278,18 +290,5 @@ struct ZuhauseFoto: View {
     private var platzhalter: some View {
         Image(systemName: karte.istIdee ? "lightbulb" : "gift")
             .font(.title2).foregroundStyle(Color(hex: 0x7B5930))
-    }
-}
-
-/// Holzbrett unter „Zuletzt gemerkt“ (Variante D): Fläche mit dunkler Unterkante, kein Verlauf.
-struct RegalBrett: View {
-    var body: some View {
-        let hell = Look.palette.hell
-        RoundedRectangle(cornerRadius: 3)
-            .fill(Color(hex: hell ? 0xB08458 : 0x6E4828))
-            .frame(height: 10)
-            .background(RoundedRectangle(cornerRadius: 3).fill(Color(hex: hell ? 0x7B5930 : 0x3A2414)).offset(y: 4))
-            .padding(.bottom, 4)
-            .accessibilityHidden(true)
     }
 }

@@ -143,6 +143,8 @@ class Karte(BaseModel):
     beispielbild: bool = False
     # Partnerlink mit Provision: Die App zeigt „Anzeige“ (app/partnerlinks.py).
     anzeige: bool = False
+    # Kurzbeschreibung aus dem Shop-Feed für die Detailansicht (Ideenkarten haben keine).
+    beschreibung: str | None = None
 
 
 class ChatNachricht(BaseModel):

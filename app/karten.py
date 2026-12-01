@@ -23,12 +23,30 @@ def ohne_shop_floskel(titel: str, shop: str = "") -> str:
     return sauber or titel
 
 
+KURZ_BESCHREIBUNG_MAX = 280
+
+
+def kurz_beschreibung(text: str, maximal: int = KURZ_BESCHREIBUNG_MAX) -> str | None:
+    """Anfang der Shop-Beschreibung: bis zum letzten Satzende, sonst Wortgrenze mit „…“."""
+    sauber = " ".join(text.split())
+    if not sauber:
+        return None
+    if len(sauber) <= maximal:
+        return sauber
+    stueck = sauber[:maximal]
+    satzende = max(stueck.rfind(". "), stueck.rfind("! "), stueck.rfind("? "))
+    if satzende >= maximal // 2:
+        return stueck[:satzende + 1]
+    return stueck.rsplit(" ", 1)[0].rstrip(",;:–-") + " …"
+
+
 def produkt_zu_karte(p: KatalogProdukt) -> Karte:
     link = mit_partnerlink(p.link)
     return Karte(
         id=p.id, art="produkt", titel=ohne_shop_floskel(p.titel, p.shop), preis=p.preis,
         bild_url=app_bild_url(p.bild_url),
         shop=p.shop, link=link, tags=p.themen + p.lebenslagen, anzeige=ist_partnerlink(link),
+        beschreibung=kurz_beschreibung(p.beschreibung),
     )
 
 
