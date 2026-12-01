@@ -27,8 +27,11 @@ struct BudgetRegler: View {
                                 .clipShape(Capsule())
                         }
                         .padding(.horizontal, griff / 2)
+                        // mittig zur Griff-Oberfläche, nicht zu Griff plus Kante
+                        .offset(y: -2)
                     Capsule().fill(Look.akzent)
                         .frame(width: x(ib, breite) - x(iv, breite), height: 10)
+                        .offset(y: -2)
                         .offset(x: griff / 2 + x(iv, breite))
                     knopf.offset(x: x(iv, breite))
                         // Liegen beide Griffe rechts übereinander, muss „von“ oben liegen –

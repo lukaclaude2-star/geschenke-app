@@ -277,6 +277,16 @@ struct ZuhauseWischView: View {
         if ja && !bewegungReduziert { merkenMitKnall(karte) } else { weg(karte, ja: ja) }
     }
 
+    /// Hat sich der Stapel während des Knalls geändert (Nachladen, Umsortieren), darf die alte
+    /// Kennung nicht stehen bleiben, sonst blockiert sie jedes weitere Merken.
+    private func knallAbbrechen(_ karte: StapelKarte) {
+        guard knallID == karte.id, wischt == nil else { return }
+        ohneAnimation {
+            knallID = nil
+            zucken = 0
+        }
+    }
+
     /// Pille knallt auf die Karte (150 ms), Funken und Vibration, Karte zuckt (120 ms), dann fliegt sie.
     private func merkenMitKnall(_ karte: StapelKarte) {
         guard wischt == nil, knallID == nil else { return }
@@ -289,14 +299,14 @@ struct ZuhauseWischView: View {
             withAnimation(.easeOut(duration: 0.15)) { knallGross = false }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-            guard knallID == karte.id, wischt == nil else { return }
+            guard knallID == karte.id, wischt == nil else { knallAbbrechen(karte); return }
             gemerkt += 1
             knallVibriert = true
             funkenOrt = UnitPoint(x: 0.3, y: 0.12)
             funken += 1
             withAnimation(.linear(duration: 0.12)) { zucken = 1 }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
-                guard knallID == karte.id, wischt == nil else { return }
+                guard knallID == karte.id, wischt == nil else { knallAbbrechen(karte); return }
                 ohneAnimation { zucken = 0 }
                 weg(karte, ja: true, gespuert: true)
             }
