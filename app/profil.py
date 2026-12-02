@@ -10,7 +10,8 @@ import re
 
 from app.gespraech import verlauf_text
 from app.ki import frage_json
-from app.modelle import MAX_AUSSCHLUESSE, MAX_KURZ, Ausschluss, ChatNachricht, Profil, Wunsch
+from app.modelle import (MAX_AUSSCHLUESSE, MAX_BUDGET, MAX_KURZ, MAX_WORT, Ausschluss, ChatNachricht, Profil,
+                         Wunsch)
 from app.vokabular import (ALKOHOL_TAGS, EIGENSCHAFTEN, ERNAEHRUNG, FARBEN, HINWEIS, KINDER_TAGS, KINDERSACHEN,
                            KINDERSACHEN_UNTER, KLINGEN_TAGS, LEBENSLAGEN, MAX_HINWEIS, NAME, NICHT_DAMEN, NICHT_HERREN,
                            THEMEN, UNTER_16, UNTER_18, ist_gueltiger_ausschluss, label_fuer, tag_label,
@@ -107,7 +108,6 @@ MIN_GEWICHT, MAX_GEWICHT = 0.0, 2.0
 MIT_BABY = frozenset({"baby", "schwangerschaft"})
 # KI-Freitexte kürzen. Ein kürzerer Wortstamm schließt mehr aus, nie weniger.
 MAX_ZUSAMMENFASSUNG = 300
-MAX_WORT = 40
 # Falls die KI die Regel dazu überliest (REC-03): Diagnose oder Religion vor dem Doppelpunkt eines Hinweises
 # fällt weg, die Folge bleibt („Diabetes: kein Zucker“ → „kein Zucker“).
 _HEIKEL = re.compile(
@@ -183,8 +183,10 @@ def _ausschluss_schluessel(roh) -> list[str]:
 
 
 def positive_zahl(wert) -> float | None:
-    """Zahl > 0 aus KI-JSON, sonst None (auch bei true/false und Text)."""
-    if isinstance(wert, bool) or not isinstance(wert, (int, float)) or wert <= 0:
+    """Zahl > 0 bis MAX_BUDGET aus KI-JSON, sonst None (auch bei true/false, Text, inf und nan)."""
+    # So herum, weil jeder Vergleich mit nan falsch ist: nan fliegt mit raus, riesige Ganzzahlen
+    # fliegen raus, bevor float() an ihnen scheitert.
+    if isinstance(wert, bool) or not isinstance(wert, (int, float)) or not 0 < wert <= MAX_BUDGET:
         return None
     return float(wert)
 
@@ -277,6 +279,12 @@ def _ohne_diagnose(ausschluesse: list[str]) -> list[str]:
     return ergebnis
 
 
+def _ohne_heikle_saetze(text: str) -> str:
+    """REC-03: Diagnose oder Religion fliegt samt Satz raus; was daraus folgt, steht in den Hinweisen.
+    Vor dem Kürzen, sonst wird aus „krank“ am Schnitt „kran“ und rutscht durch."""
+    return " ".join(s for s in re.split(r"(?<=[.!?])\s+", text.strip()) if not _HEIKEL.search(s))
+
+
 def _sagt(muster: re.Pattern, text: str) -> bool:
     return any(not _VERNEINT.search(text[:m.start()]) for m in muster.finditer(text))
 
@@ -339,7 +347,7 @@ def bereinige_profil(roh: dict) -> Profil:
     _ergaenze_hinweise(roh.get("hinweise"), ausschluesse)
     _ergaenze_hinweise([_fan_hinweis(n).removeprefix(HINWEIS) for n in namen], ausschluesse)
     return _profil(
-        zusammenfassung.strip()[:MAX_ZUSAMMENFASSUNG] if isinstance(zusammenfassung, str) else "",
+        _ohne_heikle_saetze(zusammenfassung)[:MAX_ZUSAMMENFASSUNG] if isinstance(zusammenfassung, str) else "",
         wuensche,
         ausschluesse,
         positive_zahl(roh.get("budget_max")),
@@ -375,9 +383,10 @@ def wende_aenderung_an(profil: Profil, roh: dict) -> Profil:
     budget = positive_zahl(roh["budget_max"]) if "budget_max" in roh else profil.budget_max
     budget_min = positive_zahl(roh["budget_min"]) if "budget_min" in roh else profil.budget_min
     zusammenfassung = roh.get("zusammenfassung")
-    if not isinstance(zusammenfassung, str) or not zusammenfassung.strip():
-        zusammenfassung = profil.zusammenfassung
-    return _profil(zusammenfassung.strip()[:MAX_ZUSAMMENFASSUNG], wuensche, ausschluesse, budget, budget_min)
+    zusammenfassung = _ohne_heikle_saetze(zusammenfassung) if isinstance(zusammenfassung, str) else ""
+    if not zusammenfassung:  # auch die alte filtern: Sie kann von vor REC-03 stammen
+        zusammenfassung = _ohne_heikle_saetze(profil.zusammenfassung)
+    return _profil(zusammenfassung[:MAX_ZUSAMMENFASSUNG], wuensche, ausschluesse, budget, budget_min)
 
 
 async def profil_aus_gespraech(nachrichten: list[ChatNachricht]) -> Profil:

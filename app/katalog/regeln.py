@@ -4,10 +4,14 @@ import re
 
 from app.config import settings
 from app.modelle import QuellProdukt
+from app.vokabular import GESPERRT_MUSTER
 
 GESPERRTE_KATEGORIEN = (
     "ersatzteil", "druckerpatrone", "toner", "kabel", "medikament", "arznei", "hygiene", "erotik",
 )
+# Dieselbe Sperre wie ranking.ist_gesperrt: So fliegen gesperrte Einträge beim nächsten Bau aus dem
+# Katalog, auch wenn sie schon verschlagwortet sind.
+GESPERRT = re.compile(GESPERRT_MUSTER)
 
 
 def pruefe_regeln(p: QuellProdukt) -> str | None:
@@ -28,6 +32,8 @@ def pruefe_regeln(p: QuellProdukt) -> str | None:
     for gesperrt in GESPERRTE_KATEGORIEN:
         if gesperrt in kategorie:
             return f"gesperrte Kategorie ({gesperrt})"
+    if GESPERRT.search(f"{p.titel} {p.kategorie}".lower()):
+        return "für alle gesperrt (App-Store-Regeln)"
     return None
 
 

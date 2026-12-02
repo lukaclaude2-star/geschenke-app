@@ -63,3 +63,12 @@ def test_buchstabe_am_wortende_ist_keine_groesse():
     assert varianten_schluessel(gut(titel="Tasche Paris")) is None
     assert varianten_schluessel(gut(titel="Schal Uni")) is None
     assert varianten_schluessel(gut(titel="Hoodie XL")) == "Shop|hoodie"
+
+
+def test_fuer_alle_gesperrtes_fliegt_schon_beim_bau_raus():
+    """IOS-07: dieselbe Sperre wie im Ranking, sonst blieben solche Einträge im Katalog."""
+    assert pruefe_regeln(gut(titel="Satisfyer Pro 2 Auflegevibrator", kategorie="Wellness"))
+    assert pruefe_regeln(gut(titel="Humidor aus Zedernholz", kategorie="Wohnen"))
+    assert pruefe_regeln(gut(titel="Geschenkbox", kategorie="Lifestyle > CBD-Öle"))
+    assert pruefe_regeln(gut(titel="Zigarettenanzünder-Ladegerät", kategorie="Auto")) is None
+    assert pruefe_regeln(gut(titel="Lederhandschuhe tabakbraun", kategorie="Mode")) is None
