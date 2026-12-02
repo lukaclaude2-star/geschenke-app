@@ -14,8 +14,14 @@ from app.modelle import Karte, KatalogProdukt, Profil
 from app.partnerlinks import ist_partnerlink
 from app.profil import positive_zahl
 from app.gegencheck import hinweise_von
-from app.ranking import ist_ausgeschlossen
+from app.ranking import ist_ausgeschlossen, ist_gesperrt
 from app.vokabular import EIGENSCHAFTEN, FARBEN, HINWEIS, LEBENSLAGEN, NAME, THEMEN, tag_label, vokabular_text
+
+# KI-Freitexte kürzen (eine Karte ist kein Aufsatz); schon_gezeigt kappen, weil gesehen bis zu
+# 10.000 IDs haben darf – sonst sprengt eine Anfrage das Token-Limit pro Minute. Doppelte filtert der Server.
+MAX_TITEL = 120
+MAX_SUCHBEGRIFF = 60
+MAX_SCHON_GEZEIGT = 60
 
 SYSTEM = f"""Du schlägst in einer Geschenke-App konkrete, kaufbare Geschenkideen vor, die man
 bei Amazon findet. Antworte nur mit JSON:
@@ -25,10 +31,11 @@ bei Amazon findet. Antworte nur mit JSON:
 Regeln: passend zu den Wünschen und zum Alter und zur Lebenslage in "person";
 jeder Hinweis in "hinweise" gilt (Situation, Einschränkung, schon vorhanden); in den Ausschlüssen heißt
 "zielgruppe:kinder" nichts für Kinder oder Babys, "zielgruppe:unter_16" keine Messer oder Waffen,
-"zielgruppe:unter_18" kein Alkohol, "zielgruppe:herren"/"zielgruppe:damen" keine Herren-/Damensachen,
+"zielgruppe:unter_18" kein Alkohol und nichts ab 18, "zielgruppe:herren"/"zielgruppe:damen" keine Herren-/Damensachen,
 "ernaehrung:…" wie die Person isst; die Wünsche in "schwerpunkt" haben im Shop kaum Produkte –
 zu jedem davon mindestens eine Idee, und mindestens die Hälfte der Ideen dazu;
-NIE etwas, das einen Ausschluss trifft; Preisspanne innerhalb
+NIE etwas, das einen Ausschluss trifft, und für niemanden Sexspielzeug, Erotik, Tabak, Cannabis oder
+E-Zigaretten; Preisspanne innerhalb
 von budget_min bis budget_max (null = keine Grenze); keine Ideen aus der Liste "schon_gezeigt".
 themen nur aus (eine Zeile je Bereich, genau so geschrieben):
 {vokabular_text()}
@@ -74,7 +81,7 @@ async def ideen_karten(profil: Profil, anzahl: int, gesehen: set[str],
         "budget_max": profil.budget_max,
         "anzahl": anzahl,
         "schwerpunkt": [tag_label(t) if t.startswith(NAME) else t for t in schwerpunkt or []],
-        "schon_gezeigt": sorted(i.removeprefix("idee:") for i in gesehen if i.startswith("idee:")),
+        "schon_gezeigt": sorted(i.removeprefix("idee:") for i in gesehen if i.startswith("idee:"))[:MAX_SCHON_GEZEIGT],
     }
     try:
         antwort = await frage_json(SYSTEM, json.dumps(anfrage, ensure_ascii=False), max_tokens=1500)
@@ -92,7 +99,7 @@ async def ideen_karten(profil: Profil, anzahl: int, gesehen: set[str],
         suchbegriff = idee.get("suchbegriff")
         if not isinstance(titel, str) or not isinstance(suchbegriff, str):
             continue
-        titel, suchbegriff = titel.strip(), suchbegriff.strip()
+        titel, suchbegriff = titel.strip()[:MAX_TITEL].strip(), suchbegriff.strip()[:MAX_SUCHBEGRIFF].strip()
         if not titel or not suchbegriff:
             continue
         karten_id = "idee:" + suchbegriff.lower()
@@ -110,7 +117,7 @@ async def ideen_karten(profil: Profil, anzahl: int, gesehen: set[str],
             eigenschaften=_nur(idee.get("eigenschaften"), EIGENSCHAFTEN),
             persoenlich=False, note=10, inhalts_hash="",
         )
-        if ist_ausgeschlossen(pruefling, profil.ausschluesse):
+        if ist_ausgeschlossen(pruefling, profil.ausschluesse) or ist_gesperrt(pruefling):
             continue
         emoji = idee.get("emoji")
         bild = beispielbild(themen)

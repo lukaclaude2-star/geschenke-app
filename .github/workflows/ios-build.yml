@@ -24,7 +24,7 @@ jobs:
     runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 25
     permissions:
-      contents: write  # Release für das Update per Fingertipp anlegen
+      contents: read  # Das Release entsteht mit RELEASES_TOKEN im privaten geschenke-releases
     defaults:
       run:
         working-directory: ios

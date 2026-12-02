@@ -1,11 +1,16 @@
 name: Server wachhalten
 
 # Render Free schläft nach 15 Minuten ohne Anfrage, das Aufwachen dauert bis zu einer Minute.
-# Prüft Apple die App, kann so eine Pause als „App hängt“ gewertet werden. Diesen Workflow von
-# Hand starten, sobald die App „In Prüfung“ ist (Actions → Server wachhalten → Run workflow).
-# Kosten: Linux-Minuten, höchstens 6 Stunden je Lauf (≈ 360 der 2000 Freiminuten im Monat).
+# Prüft Apple die App, kann so eine Pause als „App hängt“ gewertet werden.
+# Automatisch: Repo-Variable WACHHALTEN=an setzen (gh variable set WACHHALTEN --body an), solange
+# die App „In Prüfung“ ist, danach löschen. Dauerhaft an frisst die 750 Render-Freistunden im Monat.
+# Greift meistens, nicht immer: GitHub startet Zeitpläne oft verspätet oder lässt einzelne aus.
+# Die Variable statt „Workflow deaktivieren“, weil der Plan so beim Merge sicher aus bleibt.
+# Von Hand: Actions → Server wachhalten → Run workflow (bis 6 Stunden). Öffentliches Repo: kostenlos.
 
 on:
+  schedule:
+    - cron: "7,17,27,37,47,57 * * * *"
   workflow_dispatch:
     inputs:
       stunden:
@@ -13,7 +18,16 @@ on:
         default: "6"
 
 jobs:
+  ping:
+    if: github.event_name == 'schedule' && vars.WACHHALTEN == 'an'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: /health abrufen
+        run: curl -s -o /dev/null -w "%{http_code}\n" --max-time 90 https://geschenke.onrender.com/health || true
+
   wach:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 370
     steps:

@@ -4,9 +4,9 @@ from app import ideen as ideen_modul
 from app import main
 from app.config import settings
 from app.ideen import ideen_karten
-from app.karten import KURZ_BESCHREIBUNG_MAX, karten_fuer, kurz_beschreibung, produkt_zu_karte
+from app.karten import KURZ_BESCHREIBUNG_MAX, karten_fuer, kurz_beschreibung, produkt_zu_karte, sammel_karten_fuer
 from app.ki import KiUeberlastet
-from app.modelle import Ausschluss, KartenAnfrage, KatalogProdukt, Profil, Wunsch
+from app.modelle import Ausschluss, KartenAnfrage, KartenSammelAnfrage, KatalogProdukt, Profil, SammelPerson, Wunsch
 
 
 def produkt(id: str, themen=("garten",), **abweichung) -> KatalogProdukt:
@@ -131,6 +131,32 @@ async def test_ki_ueberlastet_liefert_nur_produkte_und_wird_duenn(monkeypatch):
     monkeypatch.setattr(ideen_modul, "frage_json", kaputt)
     antwort = await karten_fuer([produkt("a")], KartenAnfrage(profil=profil(), anzahl=10))
     assert [k.id for k in antwort.karten] == ["a"] and antwort.wird_duenn
+
+
+async def test_volle_ki_drossel_liefert_nur_produkte_und_wird_duenn(ki):
+    antwort = await karten_fuer([produkt("a")], KartenAnfrage(profil=profil(), anzahl=10), ki_erlaubt=lambda: False)
+    assert [k.id for k in antwort.karten] == ["a"] and antwort.wird_duenn and ki.aufrufe == 0
+
+
+async def test_ohne_ideenbedarf_zaehlt_die_ki_drossel_nicht(ki):
+    def nie_fragen():
+        raise AssertionError("KI-Drossel gezählt, obwohl keine Ideen gebraucht werden")
+    katalog = [produkt(str(i)) for i in range(12)]
+    antwort = await karten_fuer(katalog, KartenAnfrage(profil=profil(), anzahl=10), ki_erlaubt=nie_fragen)
+    assert len(antwort.karten) == 10
+
+
+async def test_sammelsuche_fragt_die_ki_drossel_je_person(ki):
+    gefragt = []
+
+    def nur_einmal():
+        gefragt.append(True)
+        return len(gefragt) == 1
+    personen = [SammelPerson(id=str(i), profil=profil()) for i in range(3)]
+    antwort = await sammel_karten_fuer([produkt("a")], KartenSammelAnfrage(personen=personen, anzahl=12),
+                                       ki_erlaubt=nur_einmal)
+    assert len(gefragt) == 3 and ki.aufrufe == 1
+    assert sorted(k.karte.art for k in antwort.karten) == ["idee", "produkt"]
 
 
 async def test_tag_labels_decken_alle_kartentags_ab(ki):

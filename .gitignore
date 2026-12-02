@@ -6,3 +6,5 @@ __pycache__/
 ios/*.xcodeproj
 ios/build/
 ios/GeschenkeCore/.build/
+# Awin-Feeds entstehen nur lokal (scripts/lade_awin_feeds.py); ihre Bedingungen verbieten meist die Weitergabe.
+katalog/quellen/awin-*.json

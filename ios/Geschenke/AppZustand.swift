@@ -125,6 +125,9 @@ final class AppZustand: ObservableObject {
     /// Einstellungen, Zustimmung, beiseitegelegte alte Dateien und zwischengespeicherte Produktbilder.
     /// Die Einführung kommt nicht wieder.
     func loescheAlles() {
+        // Alter App-Token aus Builds vor dem Token-Schutz; als festes Wort, weil
+        // Konfiguration.tokenSchluessel mit dem Token-Schutz wegfällt.
+        UserDefaults.standard.removeObject(forKey: "token")
         try? speicher.loescheAlles()
         // AsyncImage legt Bilder in URLCache.shared ab; sie verraten, was man sich angesehen hat.
         URLCache.shared.removeAllCachedResponses()

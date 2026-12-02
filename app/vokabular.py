@@ -403,11 +403,22 @@ ZIELGRUPPEN: dict[str, str] = {
 }
 ERNAEHRUNG: dict[str, str] = {
     "vegan": "Nicht-Veganes", "vegetarisch": "Fleisch & Fisch", "glutenfrei": "Gluten",
-    "halal": "Schwein & Alkohol (halal)",
+    "halal": "Schwein & Alkohol",
 }
 KLINGEN_TAGS = frozenset({"kochmesser", "taschenmesser", "jagd"})
 ALKOHOL_TAGS = frozenset({"wein", "bier", "whisky", "gin", "rum", "sekt", "likoer", "craft_beer", "aperitif",
                           "cocktails"})
+# Nie zeigen, egal für wen (App-Store-Regeln): Sexspielzeug, Erotik, Tabak, Cannabis, Dampfer.
+# Regex für Titel + Kategorie in Kleinbuchstaben; die Ausnahmen halten „Zigarettenanzünder“
+# und die Farbe „tabakbraun“ drin. Als Text, damit auch der Katalogbau ihn nutzen kann.
+GESPERRT_MUSTER = (
+    r"\bvibrator(?:en)?\b|\bdildo|\bg-(?:spot|punkt)|sex[ -]?(?:toy|spielzeug)|satisfyer|womanizer|liebeskugel"
+    r"|penisring|\bbutt[ -]?plug|analplug|masturbat|gleitgel|\bkondom|\berotik|\berotisch|\bporno|kamasutra"
+    r"|\bfetisch|bondage"
+    r"|tabak(?!braun|farb)|zigarre|zigarill|zigarett(?!enanzünder)|\bcigar(?! ?box)|humidor|shisha|wasserpfeife"
+    r"|e-zigarette|\bvapes?\b|vaporizer|\bsnus\b"
+    r"|cannabis|marihuana|marijuana|\bcbd\b|\bthc\b|\bkiffen"
+)
 # Was sich nicht in Stichwörter fassen lässt; filtert nicht selbst, sondern geht an gegencheck.py.
 HINWEIS = "hinweis:"
 MAX_HINWEIS = 80

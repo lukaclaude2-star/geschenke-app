@@ -4,13 +4,20 @@ Ausschlüsse und Budget sind harte Filter (Grundbaustein 3). Produkte ohne jeden
 zur Person werden nie gezeigt (Grundbaustein 5). Provision spielt keine Rolle (Grundbaustein 4).
 """
 
+import logging
 import re
+import threading
+import time
+from collections import Counter, OrderedDict
 from functools import lru_cache
 
 from app.config import settings
 from app.modelle import Ausschluss, KatalogProdukt, Profil
-from app.vokabular import (ALKOHOL_TAGS, EIGENSCHAFT_MUSTER, FARB_LABELS, KINDER_TAGS, KINDERSACHEN, KLINGEN_TAGS, NAME, NICHT_DAMEN,
-                           NICHT_HERREN, THEMA_BEREICH, THEMA_GRUPPE, UNTER_16, UNTER_18, mit_gruppen)
+from app.vokabular import (ALKOHOL_TAGS, EIGENSCHAFT_MUSTER, FARB_LABELS, GESPERRT_MUSTER, HINWEIS, KINDER_TAGS,
+                           KINDERSACHEN, KLINGEN_TAGS, NAME, NICHT_DAMEN, NICHT_HERREN, THEMA_BEREICH, THEMA_GRUPPE,
+                           UNTER_16, UNTER_18, ist_gueltiger_ausschluss, mit_gruppen)
+
+logger = logging.getLogger(__name__)
 
 GUT_AB = 1.0
 PERSOENLICH_BONUS = 0.2
@@ -18,16 +25,23 @@ ABWECHSLUNGS_ABZUG = 0.3
 BEREICH_ANTEIL = 0.4
 # Gleiche Gruppe (Stiefel-Wunsch, Sneaker-Produkt): näher als nur der gleiche Bereich.
 GRUPPE_ANTEIL = 0.7
+# Notbremse für /karten (überlasteter Server, absichtlich teure Ausschlüsse): danach zählen nur die
+# bis dahin vollständig geprüften Produkte. Normal dauert die Suche auf Render wenige Sekunden.
+KANDIDATEN_ZEITLIMIT = 8.0
+_ZEIT_PRUEFEN_ALLE = 500
+# Je 38 KB beim heutigen Katalog. Vokabular-Ausschlüsse sind von selbst begrenzt (574), freie Wörter nicht.
+MAX_GEMERKTE_WOERTER = 256
 
 
-@lru_cache(maxsize=None)
+# Begrenzt, weil auch die Prüflinge der Ideenkarten hier landen; größer als der Katalog.
+@lru_cache(maxsize=65_536)
 def _klein(titel: str, beschreibung: str) -> tuple[str, str]:
     """Titel und Titel+Beschreibung klein – einmal je Produkt statt bei jeder Anfrage."""
     titel = titel.lower()
     return titel, f"{titel} {beschreibung.lower()}"
 
 
-@lru_cache(maxsize=4096)
+@lru_cache(maxsize=1024)
 def _muster(art: str, wert: str) -> re.Pattern | None:
     """Ein vorkompilierter Regex je Ausschluss; Eigenschaften mit allen Wörtern in einem Durchlauf."""
     if art == "thema":
@@ -42,6 +56,12 @@ def _muster(art: str, wert: str) -> re.Pattern | None:
 
 
 def _trifft(art: str, wert: str, text: str) -> bool:
+    # Ohne das Wort im Text kann der Regex nicht treffen; der Vorfilter läuft in C. Lange erfundene
+    # Ausschlüsse kosteten sonst über 10 s je Anfrage.
+    if art == "thema" and wert.replace("_", " ") not in text:
+        return False
+    if art == "farbe" and wert not in text and FARB_LABELS.get(wert, wert).lower() not in text:
+        return False
     muster = _muster(art, wert)
     return muster is not None and muster.search(text) is not None
 
@@ -65,7 +85,12 @@ def ist_kindersache(p: KatalogProdukt) -> bool:
 # „Durchmesser“, „Luftdruckmesser“ und Ähnliches sind keine Klingen.
 _KLINGE = re.compile(r"(?<!durch)(?<!druck)(?<!pulver)(?<!entfernungs)(?<!feuchtigkeits)(?<!leistungs)messer"
                      r"|\b(?:axt|äxte|beil\b|machete|dolch|armbrust|softair|airsoft)")
-_AB_18 = re.compile(r"trinkspiel|speed[ -]?dating|blind[ -]?dat|casino|erotik|sexy|dessous|kamasutra|zigarre|\bab 18\b")
+# Titel + Kategorie (Hunkemöller: „Sexy Slips“, „Private Kollektion“; unter „Dessous“ stehen dort auch
+# Sportleggings, darum nicht das Wort selbst); nur Altersfreigaben auch aus der Beschreibung.
+_AB_18 = re.compile(r"trinkspiel|speed[ -]?dating|blind[ -]?dat|casino|erotik|erotisch|sexy|reizwäsche|strapse"
+                    r"|(?:private|noir) kollektion|\bxxx\b|kamasutra|zigarre|\bab 18\b|\b(?:fsk|usk|pegi)[ -]?18\b")
+_AB_18_TEXT = re.compile(r"\b(?:fsk|usk|pegi)[ -]?18\b|\b(?:manga|webtoon|comic) ab 18\b")
+_GESPERRT = re.compile(GESPERRT_MUSTER)
 _HERREN = re.compile(r"\b(?:herren|männer|men's|mens\b)")
 _DAMEN = re.compile(r"\b(?:damen|frauen|women|ladies)")
 
@@ -79,7 +104,8 @@ def _trifft_zielgruppe(p: KatalogProdukt, schluessel: str, titel: str, text: str
     if schluessel == KINDERSACHEN:
         return ist_kindersache(p)
     if schluessel == UNTER_18:
-        return _ist_alkohol(p, text) or _AB_18.search(titel) is not None
+        return (_ist_alkohol(p, text) or _AB_18.search(f"{titel} {p.kategorie.lower()}") is not None
+                or _AB_18_TEXT.search(text) is not None)
     if schluessel == UNTER_16:
         return not KLINGEN_TAGS.isdisjoint(p.themen) or _KLINGE.search(titel) is not None
     herren, damen = _HERREN.search(titel), _DAMEN.search(titel)
@@ -122,35 +148,48 @@ def _name_muster(name: str) -> re.Pattern:
 
 def traegt_namen(p: KatalogProdukt, tag: str) -> bool:
     titel, _ = _klein(p.titel, p.beschreibung)
-    return _name_muster(tag.removeprefix(NAME)).search(titel) is not None
+    name = tag.removeprefix(NAME)
+    return name in titel and _name_muster(name).search(titel) is not None
 
 
 def trifft_wunsch(p: KatalogProdukt, tag: str, tags: set[str]) -> bool:
     return traegt_namen(p, tag) if tag.startswith(NAME) else tag in tags
 
 
+def _trifft_ausschluss(p: KatalogProdukt, a: Ausschluss, titel: str, text: str) -> bool:
+    art, _, wert = a.schluessel.partition(":")
+    wert = wert.strip().lower()
+    if not wert:
+        return False
+    if art == "thema":
+        return wert in mit_gruppen(p.themen) or wert in p.lebenslagen or _trifft(art, wert, text)
+    if art == "farbe":
+        return wert in p.farben or _trifft(art, wert, titel)
+    if art == "eigenschaft":
+        return wert in p.eigenschaften or _trifft(art, wert, text)
+    if art == "wort":
+        return wert in text
+    if art == "zielgruppe":
+        return _trifft_zielgruppe(p, a.schluessel, titel, text)
+    if art == "ernaehrung":
+        return _trifft_ernaehrung(p, wert, titel, text)
+    return False
+
+
 def ist_ausgeschlossen(p: KatalogProdukt, ausschluesse: list[Ausschluss]) -> bool:
     """Hart: Tags UND Text werden geprüft, damit ein Ausschluss nicht allein an der KI hängt."""
     titel, text = _klein(p.titel, p.beschreibung)
-    for a in ausschluesse:
-        art, _, wert = a.schluessel.partition(":")
-        wert = wert.strip().lower()
-        if not wert:
-            continue
-        if art == "thema" and (wert in mit_gruppen(p.themen) or wert in p.lebenslagen
-                               or _trifft(art, wert, text)):
-            return True
-        if art == "farbe" and (wert in p.farben or _trifft(art, wert, titel)):
-            return True
-        if art == "eigenschaft" and (wert in p.eigenschaften or _trifft(art, wert, text)):
-            return True
-        if art == "wort" and wert in text:
-            return True
-        if art == "zielgruppe" and _trifft_zielgruppe(p, a.schluessel, titel, text):
-            return True
-        if art == "ernaehrung" and _trifft_ernaehrung(p, wert, titel, text):
-            return True
-    return False
+    return any(_trifft_ausschluss(p, a, titel, text) for a in ausschluesse)
+
+
+@lru_cache(maxsize=65_536)
+def _gesperrt(titel: str, kategorie: str) -> bool:
+    return _GESPERRT.search(f"{titel} {kategorie}".lower()) is not None
+
+
+def ist_gesperrt(p: KatalogProdukt) -> bool:
+    """Für niemanden, auch ohne Ausschluss im Profil."""
+    return _gesperrt(p.titel, p.kategorie)
 
 
 def bewerte(p: KatalogProdukt, profil: Profil) -> float:
@@ -177,15 +216,81 @@ def _erstes_thema(p: KatalogProdukt) -> str | None:
 
 
 def _gierig(pool: list[tuple[float, KatalogProdukt]], gewaehlt: list[KatalogProdukt], anzahl: int) -> None:
-    rest = list(pool)
-    while rest and len(gewaehlt) < anzahl:
-        def effektiv(eintrag: tuple[float, KatalogProdukt]) -> float:
-            punkte, p = eintrag
-            gleich = sum(1 for g in gewaehlt if _erstes_thema(g) == _erstes_thema(p))
-            return punkte - ABWECHSLUNGS_ABZUG * gleich
-        bester = max(rest, key=effektiv)  # max nimmt bei Gleichstand den ersten → stabil
-        rest.remove(bester)
-        gewaehlt.append(bester[1])
+    """Immer das Produkt mit den meisten Punkten abzüglich ABWECHSLUNGS_ABZUG je schon gewähltem
+    Produkt gleichen ersten Themas; bei Gleichstand das frühere."""
+    # Innerhalb eines Themas ist der Abzug für alle gleich, also gewinnt dort immer der Beste.
+    # Darum reicht es, je Thema nur die Spitze zu vergleichen statt den ganzen Pool.
+    je_thema: dict[str | None, list[tuple[float, int, KatalogProdukt]]] = {}
+    for i, (punkte, p) in enumerate(pool):
+        je_thema.setdefault(_erstes_thema(p), []).append((punkte, i, p))
+    for eintraege in je_thema.values():
+        eintraege.sort(key=lambda e: (e[0], -e[1]))  # Bester am Ende, für pop()
+    gleich = Counter(_erstes_thema(g) for g in gewaehlt)
+    while je_thema and len(gewaehlt) < anzahl:
+        def effektiv(thema: str | None) -> tuple[float, int]:
+            punkte, i, _ = je_thema[thema][-1]
+            return punkte - ABWECHSLUNGS_ABZUG * gleich[thema], -i
+        thema = max(je_thema, key=effektiv)
+        gewaehlt.append(je_thema[thema].pop()[2])
+        gleich[thema] += 1
+        if not je_thema[thema]:
+            del je_thema[thema]
+
+
+_OFFEN, _NEIN, _JA = 0, 1, 2
+
+
+class _Gemerkt:
+    """Je Ausschluss das Ergebnis von ist_ausgeschlossen für jedes Katalogprodukt (SRV-3).
+
+    Gefüllt wird erst, wenn kandidaten() ein Produkt wirklich prüft – mit genau der alten Prüfung.
+    Darum nie mehr Arbeit als vorher und dasselbe Ergebnis; ab der zweiten Anfrage ist es ein Nachschlagen."""
+
+    def __init__(self, katalog: list[KatalogProdukt]):
+        self.katalog = list(katalog)
+        self.fest: dict[str, bytearray] = {}
+        self.woerter: OrderedDict[str, bytearray] = OrderedDict()
+
+    def zellen(self, schluessel: str) -> bytearray:
+        if not schluessel.startswith("wort:") and ist_gueltiger_ausschluss(schluessel):
+            if schluessel not in self.fest:
+                self.fest[schluessel] = bytearray(len(self.katalog))
+            return self.fest[schluessel]
+        if schluessel in self.woerter:
+            self.woerter.move_to_end(schluessel)
+        else:
+            self.woerter[schluessel] = bytearray(len(self.katalog))
+            if len(self.woerter) > MAX_GEMERKTE_WOERTER:
+                self.woerter.popitem(last=False)
+        return self.woerter[schluessel]
+
+
+_gemerkt: _Gemerkt | None = None
+_gemerkt_sperre = threading.Lock()
+
+
+def _merker(katalog: list[KatalogProdukt], ausschluesse: list[Ausschluss]) -> list[tuple[Ausschluss, bytearray]]:
+    global _gemerkt
+    with _gemerkt_sperre:
+        # Ein anderer oder veränderter Katalog verschiebt die Positionen: dann alles vergessen.
+        # Der Vergleich läuft in C und prüft zuerst die Identität der Einträge.
+        if _gemerkt is None or _gemerkt.katalog != katalog:
+            _gemerkt = _Gemerkt(katalog)
+        # Hinweise schließen im Ranking nichts aus, sie gehen an den Gegencheck (app/gegencheck.py).
+        return [(a, _gemerkt.zellen(a.schluessel)) for a in ausschluesse if not a.schluessel.startswith(HINWEIS)]
+
+
+def _ausgeschlossen_gemerkt(i: int, p: KatalogProdukt, merker: list[tuple[Ausschluss, bytearray]]) -> bool:
+    klein = None
+    for a, zellen in merker:
+        stand = zellen[i]
+        if stand == _OFFEN:
+            klein = klein or _klein(p.titel, p.beschreibung)
+            # Zwei Anfragen können dieselbe Zelle gleichzeitig füllen – mit demselben Wert.
+            stand = zellen[i] = _JA if _trifft_ausschluss(p, a, *klein) else _NEIN
+        if stand == _JA:
+            return True
+    return False
 
 
 def im_budget(preis: float, profil: Profil) -> bool:
@@ -194,19 +299,24 @@ def im_budget(preis: float, profil: Profil) -> bool:
     return profil.budget_max is None or preis <= profil.budget_max
 
 
-def kandidaten(katalog: list[KatalogProdukt], profil: Profil,
-               gesehen: set[str]) -> list[tuple[float, KatalogProdukt]]:
+def kandidaten(katalog: list[KatalogProdukt], profil: Profil, gesehen: set[str],
+               zeitlimit: float = KANDIDATEN_ZEITLIMIT) -> list[tuple[float, KatalogProdukt]]:
     """Alle Produkte, die diese Person sehen darf und die zu ihr passen – Katalogreihenfolge."""
+    ende = time.monotonic() + zeitlimit
+    merker = _merker(katalog, profil.ausschluesse)
     ergebnis: list[tuple[float, KatalogProdukt]] = []
-    for p in katalog:
+    for i, p in enumerate(katalog):
+        if i % _ZEIT_PRUEFEN_ALLE == 0 and i and time.monotonic() > ende:
+            logger.warning("Kandidatensuche nach %d von %d Produkten abgebrochen (Zeitlimit %.1f s)",
+                           i, len(katalog), zeitlimit)
+            break
         if p.note < settings.min_note:  # Grundbaustein 4, auch wenn der Katalog es schon filtert
             continue
-        if p.id in gesehen or ist_ausgeschlossen(p, profil.ausschluesse):
-            continue
-        if not im_budget(p.preis, profil):
+        # Billige Prüfungen zuerst; aufgenommen wird nur, was alle besteht.
+        if p.id in gesehen or not im_budget(p.preis, profil):
             continue
         punkte = bewerte(p, profil)
-        if punkte > 0:
+        if punkte > 0 and not _ausgeschlossen_gemerkt(i, p, merker) and not ist_gesperrt(p):
             ergebnis.append((punkte, p))
     return ergebnis
 

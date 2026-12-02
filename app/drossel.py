@@ -23,9 +23,10 @@ _SALZ = secrets.token_bytes(16)
 
 def schluessel_fuer(request: Request) -> str:
     """Render steht hinter Cloudflare: Alle Anfragen kommen von derselben Proxy-Adresse.
-    Die echte Adresse setzt Cloudflare in cf-connecting-ip (vom Client nicht fälschbar)."""
+    Die echte Adresse setzt Cloudflare in cf-connecting-ip (vom Client nicht fälschbar).
+    true-client-ip setzt Cloudflare nur im Enterprise-Tarif, sonst reicht es den Wert des Clients
+    durch: Wer ihn bei jeder Anfrage ändert, hätte sonst immer einen frischen Zähler."""
     adresse = (request.headers.get("cf-connecting-ip")
-               or request.headers.get("true-client-ip")
                or (request.client.host if request.client else "unbekannt"))
     return hashlib.sha256(_SALZ + adresse.strip().encode()).hexdigest()[:24]
 
@@ -63,6 +64,17 @@ class Drossel:
         eintrag[1] += kosten
         eintrag[3] += kosten
         return True
+
+    def gesperrt(self, schluessel: str) -> bool:
+        """Wie erlaubt(), aber ohne zu zählen: für die Vorprüfung, bevor der Rumpf gelesen wird."""
+        eintrag = self._eintraege.get(schluessel)
+        if eintrag is None:
+            return False
+        jetzt = self._uhr()
+        minute, tag = int(jetzt // 60), int(jetzt // 86400)
+        in_minute = eintrag[1] if eintrag[0] == minute else 0
+        am_tag = eintrag[3] if eintrag[2] == tag else 0
+        return in_minute >= self.pro_minute or am_tag >= self.pro_tag
 
     def zuruecksetzen(self) -> None:
         self._eintraege.clear()

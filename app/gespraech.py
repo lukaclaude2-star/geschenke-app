@@ -16,6 +16,14 @@ ALLGEMEINER_PLATZHALTER = "Schreib einfach drauflos …"
 
 # (mindestens, höchstens) KI-Fragen zwischen erster Frage und Schlussfrage
 KI_FRAGEN: dict[str, tuple[int, int]] = {"schnell": (0, 1), "normal": (1, 3), "gruendlich": (2, 6)}
+# Längstes echtes Gespräch: erste Frage + 6 KI-Fragen + Schlussfrage, je mit Antwort, dazu die Budget-Antwort
+# (die App schickt die Wahl am Regler als eigene Nachricht, ihre Frage nicht). Mehr schickt nur, wer Kontingent
+# verbrennen will. Der Puffer hält eine Kundenantwort mit Ausschluss auch dann im Verlauf, wenn die App einmal
+# eine Nachricht mehr schickt (Grundbaustein 3). Fragen der KI kürzen; was der Kunde schreibt, bleibt ganz.
+LAENGSTES_GESPRAECH = 2 * (2 + max(h for _, h in KI_FRAGEN.values())) + 1
+MAX_VERLAUF_NACHRICHTEN = LAENGSTES_GESPRAECH + 3
+MAX_FRAGE = 300
+MAX_PLATZHALTER = 80
 
 SYSTEM = """Du hilfst in einer Geschenke-App, die beschenkte Person kennenzulernen – wie ein
 guter Freund, locker und auf Deutsch (du-Form). Ziel: Hobbys, Interessen, Lebenslage
@@ -28,14 +36,20 @@ Antworte nur mit JSON: {"genug": true/false, "frage": "...", "platzhalter": "...
   frag zuerst nach dem Alter. Genanntes Alter und Lebenslage gelten für alle weiteren Fragen.
 - Vage Antwort (z. B. "mag Musik") → einmal konkret nachfragen ("eher selbst spielen oder Konzerte?").
 - Nach dem Budget fragst du nie – das fragt die App selbst per Regler.
+- Nach Krankheiten, Diagnosen, Behinderungen, Religion oder Glauben fragst du nie. Erzählt der Kunde
+  davon, frag höchstens, was daraus fürs Geschenk folgt (z. B. „Gibt es etwas, das sie nicht essen darf?“).
 - platzhalter: ein Beispiel, das grau im Eingabefeld steht. Beginnt mit "z. B.", passt zur
   Frage und zu dem, was du schon über die Person weißt. Höchstens 60 Zeichen.
 - genug: true, wenn du genug weißt, um passende Geschenke zu finden."""
 
 
 def verlauf_text(nachrichten: list[ChatNachricht]) -> str:
+    if len(nachrichten) > MAX_VERLAUF_NACHRICHTEN:
+        # Anfang („Für wen?“) und Ende (letzte Antwort, Schlussfrage) zählen am meisten.
+        nachrichten = nachrichten[:2] + nachrichten[2 - MAX_VERLAUF_NACHRICHTEN:]
     return "\n".join(
-        f"{'App' if n.rolle == 'app' else 'Kunde'}: {n.text.strip() or '(keine Antwort)'}"
+        f"{'App' if n.rolle == 'app' else 'Kunde'}: "
+        f"{(n.text.strip()[:MAX_FRAGE] if n.rolle == 'app' else n.text.strip()) or '(keine Antwort)'}"
         for n in nachrichten
     )
 
@@ -76,4 +90,5 @@ async def naechster_schritt(a: ChatAnfrage) -> ChatAntwort:
     platzhalter = antwort.get("platzhalter")
     if not isinstance(platzhalter, str) or not platzhalter.strip():
         platzhalter = ALLGEMEINER_PLATZHALTER
-    return ChatAntwort(fertig=False, frage=frage.strip(), platzhalter=platzhalter.strip())
+    return ChatAntwort(fertig=False, frage=frage.strip()[:MAX_FRAGE],
+                       platzhalter=platzhalter.strip()[:MAX_PLATZHALTER])

@@ -1,6 +1,10 @@
 import asyncio
 import math
 import re
+from collections.abc import Callable
+from itertools import islice
+
+from starlette.concurrency import run_in_threadpool
 
 from app.gegencheck import hinweise_von, ohne_unpassende
 from app.ideen import ideen_karten
@@ -8,7 +12,7 @@ from app.katalog.bildpruefung import app_bild_url
 from app.modelle import (Karte, KartenAnfrage, KartenAntwort, KartenSammelAnfrage, KartenSammelAntwort,
                          KatalogProdukt, Profil, SammelKarte)
 from app.partnerlinks import ist_partnerlink, mit_partnerlink
-from app.ranking import kandidaten, trifft_wunsch, waehle_aus
+from app.ranking import KANDIDATEN_ZEITLIMIT, kandidaten, trifft_wunsch, waehle_aus
 from app.vokabular import tag_label
 
 
@@ -57,6 +61,8 @@ IDEEN_JE_LUECKE = 2
 # So viele Karten je gebrauchter Karte sieht der Gegencheck, höchstens GEGENCHECK_MAX auf einmal.
 GEGENCHECK_VORRAT = 3
 GEGENCHECK_MAX = 45
+# Notbremse für die Kandidatensuche aller Personen zusammen (je Person höchstens KANDIDATEN_ZEITLIMIT).
+SAMMEL_ZEITLIMIT = 40.0
 
 
 def unterversorgt(pool: list[tuple[float, KatalogProdukt]], profil: Profil) -> list[str]:
@@ -65,8 +71,8 @@ def unterversorgt(pool: list[tuple[float, KatalogProdukt]], profil: Profil) -> l
     for w in profil.wuensche:
         if w.gewicht < UNTERVERSORGT_AB_GEWICHT or w.tag in luecken:
             continue
-        treffer = sum(1 for _, p in pool if trifft_wunsch(p, w.tag, {*p.themen, *p.lebenslagen}))
-        if treffer < UNTERVERSORGT_UNTER:
+        passende = (p for _, p in pool if trifft_wunsch(p, w.tag, {*p.themen, *p.lebenslagen}))
+        if sum(1 for _ in islice(passende, UNTERVERSORGT_UNTER)) < UNTERVERSORGT_UNTER:
             luecken.append(w.tag)
     return luecken
 
@@ -83,9 +89,10 @@ def _mische(produkte: list[Karte], ideen: list[Karte]) -> list[Karte]:
 
 
 async def stapel_fuer(pool: list[tuple[float, KatalogProdukt]], profil: Profil, anzahl: int,
-                      gesehen: set[str]) -> tuple[list[Karte], bool]:
+                      gesehen: set[str], ki_erlaubt: Callable[[], bool] = lambda: True) -> tuple[list[Karte], bool]:
     """Produkte plus Ideenkarten: Ideen füllen auf, wenn es dünn wird, und bekommen reservierte
-    Plätze für Wünsche ohne passende Produkte. Fällt die KI aus, füllen weitere Produkte auf."""
+    Plätze für Wünsche ohne passende Produkte. Fällt die KI aus oder verbietet ki_erlaubt (die
+    KI-Drossel) die Ideen, füllen weitere Produkte auf."""
     if hinweise_von(profil):
         vorrat, _ = waehle_aus(pool, min(GEGENCHECK_VORRAT * anzahl, GEGENCHECK_MAX))
         passend = await ohne_unpassende(vorrat, profil)
@@ -97,26 +104,31 @@ async def stapel_fuer(pool: list[tuple[float, KatalogProdukt]], profil: Profil, 
     produkte = alle[:anzahl - reserve]
     fehlend = anzahl - len(produkte)
     ideen: list[Karte] = []
-    if (wird_duenn or luecken) and fehlend > 0:
+    if (wird_duenn or luecken) and fehlend > 0 and ki_erlaubt():
         ideen = [k for k in await ideen_karten(profil, fehlend, gesehen, luecken) if k.link]
     nachschub = alle[len(produkte):len(produkte) + max(0, fehlend - len(ideen))]
     karten = _mische([produkt_zu_karte(p) for p in produkte + nachschub], ideen)
     return [k for k in karten if k.link], wird_duenn  # Grundbaustein 2: ohne Link keine Karte
 
 
-async def karten_fuer(katalog: list[KatalogProdukt], anfrage: KartenAnfrage) -> KartenAntwort:
+async def karten_fuer(katalog: list[KatalogProdukt], anfrage: KartenAnfrage,
+                      ki_erlaubt: Callable[[], bool] = lambda: True) -> KartenAntwort:
     gesehen = set(anfrage.gesehen)
-    pool = kandidaten(katalog, anfrage.profil, gesehen)
-    karten, wird_duenn = await stapel_fuer(pool, anfrage.profil, anfrage.anzahl, gesehen)
+    # Rechenarbeit im Threadpool, damit der Server währenddessen andere Anfragen annimmt.
+    pool = await run_in_threadpool(kandidaten, katalog, anfrage.profil, gesehen)
+    karten, wird_duenn = await stapel_fuer(pool, anfrage.profil, anfrage.anzahl, gesehen, ki_erlaubt)
     labels = {t: tag_label(t) for k in karten for t in k.tags}
     return KartenAntwort(karten=karten, wird_duenn=wird_duenn, tag_labels=labels)
 
 
-async def sammel_karten_fuer(katalog: list[KatalogProdukt], anfrage: KartenSammelAnfrage) -> KartenSammelAntwort:
+async def sammel_karten_fuer(katalog: list[KatalogProdukt], anfrage: KartenSammelAnfrage,
+                             ki_erlaubt: Callable[[], bool] = lambda: True) -> KartenSammelAntwort:
     """Ein Stapel für mehrere Personen. Ausschlüsse, Budget und Gesehenes gelten pro Person
     (gleicher Code wie /karten); jedes Produkt geht an die Person, zu der es am besten passt."""
     personen = anfrage.personen
-    pools = [kandidaten(katalog, p.profil, set(p.gesehen)) for p in personen]
+    zeitlimit = min(KANDIDATEN_ZEITLIMIT, SAMMEL_ZEITLIMIT / len(personen))
+    pools = await run_in_threadpool(
+        lambda: [kandidaten(katalog, p.profil, set(p.gesehen), zeitlimit) for p in personen])
 
     beste: dict[str, tuple[float, int]] = {}
     for i, pool in enumerate(pools):
@@ -129,7 +141,7 @@ async def sammel_karten_fuer(katalog: list[KatalogProdukt], anfrage: KartenSamme
     for i, (person, pool) in enumerate(zip(personen, pools)):
         eigene = [(punkte, p) for punkte, p in pool if beste[p.id][1] == i]
         # Lücken zählen an den zugeteilten Produkten: was an jemand anderen ging, sieht diese Person nicht.
-        auftraege.append(stapel_fuer(eigene, person.profil, anteil, set(person.gesehen)))
+        auftraege.append(stapel_fuer(eigene, person.profil, anteil, set(person.gesehen), ki_erlaubt))
     # Gleichzeitig statt nacheinander: jede KI-Abfrage kann bis zu 45 s dauern, die App wartet 90 s.
     ergebnisse = await asyncio.gather(*auftraege)
     stapel = [karten for karten, _ in ergebnisse]

@@ -91,12 +91,14 @@ final class KartenStapelModell: ObservableObject {
         }
         // Karten, die schon im Stapel liegen, nicht nochmal schicken lassen.
         let imStapel = stapel.map(\.karte.id)
+        // Der Stapel steht hinten und gilt damit als neuestes: Er bleibt beim Kürzen zuerst erhalten.
+        let gesehen = GesehenGrenze.gekuerzt(personen.map { $0.gesehen + imStapel })
         do {
             var neu: [StapelKarte]
             if istSammel {
                 let anfrage = personen.enumerated().map { i, p in
                     SammelPerson(id: String(i), profil: p.gewichtung.angewendet(auf: p.profil),
-                                 gesehen: p.gesehen + imStapel)
+                                 gesehen: gesehen[i])
                 }
                 let antwort = try await api.sammelKarten(personen: anfrage,
                                                          anzahl: min(30, max(Self.anzahl, 2 * personen.count)))
@@ -109,7 +111,7 @@ final class KartenStapelModell: ObservableObject {
             } else {
                 let p = personen[0]
                 let antwort = try await api.karten(profil: p.gewichtung.angewendet(auf: p.profil),
-                                                   gesehen: p.gesehen + imStapel, anzahl: Self.anzahl)
+                                                   gesehen: gesehen[0], anzahl: Self.anzahl)
                 personen[0].gewichtung.merkeLabels(antwort.tagLabels)
                 neu = antwort.karten.map { StapelKarte(karte: $0, person: 0) }
                 duenn = antwort.wirdDuenn ? [0] : []

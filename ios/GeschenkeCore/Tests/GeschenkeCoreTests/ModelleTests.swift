@@ -61,4 +61,41 @@ final class ModelleTests: XCTestCase {
                          bildURL: nil, emoji: "🎁", shop: "Amazon", link: "https://a", tags: [])
         XCTAssertEqual(idee.versandHinweis, "")
     }
+
+    func testPreisHinweisNenntMwStUndVersand() {
+        XCTAssertEqual(testKarte().preisHinweis, "inkl. MwSt., zzgl. Versand")
+        let idee = Karte(id: "i", art: "idee", titel: "x", preis: nil, preisVon: 20, preisBis: 30,
+                         bildURL: nil, emoji: "🎁", shop: "Amazon", link: "https://a", tags: [])
+        XCTAssertEqual(idee.preisHinweis, "")
+    }
+
+    private func ids(_ anzahl: Int, _ praefix: String = "k") -> [String] {
+        (0..<anzahl).map { "\(praefix)\($0)" }
+    }
+
+    func testGesehenBleibtUnterDerGrenzeUnveraendert() {
+        let listen = [ids(10, "a"), ids(5, "b")]
+        XCTAssertEqual(GesehenGrenze.gekuerzt(listen), listen)
+    }
+
+    func testGesehenBehaeltDieNeuesten() {
+        let gekuerzt = GesehenGrenze.gekuerzt([ids(5_000)])
+        XCTAssertEqual(gekuerzt[0].count, GesehenGrenze.maximum)
+        XCTAssertEqual(gekuerzt[0].first, "k2000")
+        XCTAssertEqual(gekuerzt[0].last, "k4999")
+    }
+
+    func testGesehenTeiltGleichmaessigUndGibtUngenutztesWeiter() {
+        let gekuerzt = GesehenGrenze.gekuerzt([ids(4_000, "a"), ids(100, "b"), ids(4_000, "c")])
+        XCTAssertEqual(gekuerzt.map(\.count), [1_450, 100, 1_450])
+        XCTAssertEqual(gekuerzt[0].last, "a3999")
+        XCTAssertEqual(gekuerzt[1], ids(100, "b"))
+    }
+
+    func testGesehenNieMehrAlsDieGrenzeInsgesamt() {
+        let gekuerzt = GesehenGrenze.gekuerzt((0..<7).map { ids(1_000, "p\($0)-") })
+        XCTAssertEqual(gekuerzt.map(\.count).reduce(0, +), GesehenGrenze.maximum)
+        XCTAssertLessThanOrEqual(gekuerzt.map(\.count).max()! - gekuerzt.map(\.count).min()!, 1)
+        XCTAssertEqual(GesehenGrenze.gekuerzt([]), [])
+    }
 }

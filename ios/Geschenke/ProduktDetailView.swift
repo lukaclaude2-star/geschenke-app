@@ -30,10 +30,12 @@ struct ProduktDetailView: View {
                         .fixedSize(horizontal: false, vertical: true)
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text(karte.preisText).font(.zuhause(.title3, .extrafett)).foregroundStyle(Look.preis)
-                        if !karte.versandHinweis.isEmpty {
-                            Text(karte.versandHinweis).font(.zuhause(.footnote)).foregroundStyle(Look.leise)
-                        }
                         Text(karte.shop).font(.zuhause(.subheadline)).foregroundStyle(Look.leise).lineLimit(1)
+                    }
+                    // Eigene Zeile direkt unter dem Preis: Neben Preis und Shop würde der Hinweis
+                    // bei großer Schrift den Shopnamen abschneiden.
+                    if !karte.preisHinweis.isEmpty {
+                        Text(karte.preisHinweis).font(.zuhause(.footnote)).foregroundStyle(Look.leise)
                     }
                 }
 

@@ -68,11 +68,35 @@ def test_cf_ip_vor_proxy_ip():
     assert schluessel_fuer(anfrage("10.0.0.1", cf_connecting_ip="203.0.113.5")) == a
 
 
-def test_true_client_ip_und_direkt():
-    a = schluessel_fuer(anfrage("10.0.0.1", true_client_ip="203.0.113.5"))
-    b = schluessel_fuer(anfrage("10.0.0.2"))
-    c = schluessel_fuer(anfrage("10.0.0.3"))
-    assert len({a, b, c}) == 3
+def test_true_client_ip_wird_ignoriert():
+    # Ohne Enterprise-Tarif reicht Cloudflare den Wert des Clients durch: frei wählbar.
+    direkt = schluessel_fuer(anfrage("10.0.0.1"))
+    assert schluessel_fuer(anfrage("10.0.0.1", true_client_ip="203.0.113.5")) == direkt
+    assert schluessel_fuer(anfrage("10.0.0.1", true_client_ip="198.51.100.7")) == direkt
+    assert schluessel_fuer(anfrage("10.0.0.2")) != direkt
+
+
+def test_gesperrt_zaehlt_nicht():
+    uhr = Uhr()
+    d = Drossel(pro_minute=2, pro_tag=100, uhr=uhr)
+    assert not d.gesperrt("a")
+    assert "a" not in d._eintraege
+    d.erlaubt("a")
+    assert not d.gesperrt("a") and not d.gesperrt("a")
+    assert d.erlaubt("a")
+    assert d.gesperrt("a")
+    uhr.jetzt += 60
+    assert not d.gesperrt("a")
+
+
+def test_gesperrt_bis_zum_naechsten_tag():
+    uhr = Uhr()
+    d = Drossel(pro_minute=10, pro_tag=3, uhr=uhr)
+    assert d.erlaubt("a", kosten=3)
+    uhr.jetzt += 60
+    assert d.gesperrt("a")
+    uhr.jetzt += 86400
+    assert not d.gesperrt("a")
 
 
 def test_kein_klartext_ip():

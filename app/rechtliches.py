@@ -128,5 +128,6 @@ def _route(dokument_id: str):
     return zeige
 
 
+# HEAD: Link-Prüfer und Wachhalte-Dienste fragen oft nur so; ohne HEAD bekämen sie 405.
 for _id in DOKUMENTE:
-    router.add_api_route(f"/{_id}", _route(_id), methods=["GET"], response_class=HTMLResponse)
+    router.add_api_route(f"/{_id}", _route(_id), methods=["GET", "HEAD"], response_class=HTMLResponse)
