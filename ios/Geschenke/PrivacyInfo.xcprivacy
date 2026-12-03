@@ -6,7 +6,7 @@
   - Kein Tracking, keine Tracking-Domains.
   - Gesprächstext und Profilbeschreibung gehen für Vorschläge an Server und KI (Groq kann sie
     bis zu 30 Tage protokollieren), deshalb „Andere Nutzerinhalte“, nicht mit der Person verknüpft.
-  - UserDefaults (nur der optionale Server-Token): Grund CA92.1, eigene App-Daten.
+  - UserDefaults (Spiegel der KI-Zustimmung, Schlüssel-ID und Ausweis der Anmeldung): Grund CA92.1, eigene App-Daten.
 -->
 <plist version="1.0">
 <dict>

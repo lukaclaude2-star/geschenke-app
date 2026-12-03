@@ -16,6 +16,10 @@ public enum APIFehler: Error, Equatable {
     case unlesbar
     /// Ohne gültige KI-Zustimmung verlässt keine Anfrage das Handy.
     case keineEinwilligung
+    /// Apple oder der Anmeldeteil des Servers ist gerade nicht erreichbar.
+    case anmeldungGescheitert
+    /// Das Gerät kann kein App Attest.
+    case geraetNichtUnterstuetzt
 }
 
 public struct GeschenkeAPI {
@@ -23,14 +27,14 @@ public struct GeschenkeAPI {
     public static let zeitlimit: TimeInterval = 90
 
     private let basis: URL
-    private let token: String
+    private let zugang: Zugang
     private let transport: Transport
     private let darfSenden: @Sendable () -> Bool
 
     /// `darfSenden` wird vor jeder Anfrage gefragt: die eine Stelle, an der die KI-Zustimmung gilt.
-    public init(basis: URL, token: String, transport: Transport, darfSenden: @escaping @Sendable () -> Bool = { true }) {
+    public init(basis: URL, zugang: Zugang, transport: Transport, darfSenden: @escaping @Sendable () -> Bool = { true }) {
         self.basis = basis
-        self.token = token
+        self.zugang = zugang
         self.transport = transport
         self.darfSenden = darfSenden
     }
@@ -56,11 +60,25 @@ public struct GeschenkeAPI {
     }
 
     private func post<Anfrage: Encodable, Antwort: Decodable>(_ pfad: String, _ inhalt: Anfrage) async throws -> Antwort {
+        // Vor der Anmeldung: Ohne Zustimmung geht auch an Apple nichts.
+        guard darfSenden() else { throw APIFehler.keineEinwilligung }
+        let sitzung = try await zugang.sitzung()
+        do {
+            return try await post(pfad, inhalt, sitzung)
+        } catch APIFehler.server(401) {
+            // Sitzung abgelaufen: genau ein neuer Versuch.
+            await zugang.verwerfen(sitzung)
+            return try await post(pfad, inhalt, try await zugang.sitzung())
+        }
+    }
+
+    private func post<Anfrage: Encodable, Antwort: Decodable>(_ pfad: String, _ inhalt: Anfrage, _ sitzung: String) async throws -> Antwort {
+        // Nochmal fragen: Während der Anmeldung kann die Zustimmung widerrufen worden sein.
         guard darfSenden() else { throw APIFehler.keineEinwilligung }
         var anfrage = URLRequest(url: basis.appendingPathComponent(pfad), timeoutInterval: Self.zeitlimit)
         anfrage.httpMethod = "POST"
         anfrage.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        anfrage.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        anfrage.setValue("Bearer \(sitzung)", forHTTPHeaderField: "Authorization")
         anfrage.httpBody = try JSONEncoder().encode(inhalt)
 
         let daten: Data

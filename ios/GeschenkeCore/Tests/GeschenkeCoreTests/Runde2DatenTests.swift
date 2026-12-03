@@ -64,7 +64,7 @@ final class Runde2DatenTests: XCTestCase {
           "bild_url":null,"shop":"S","link":"https://x/a","tags":["garten"]}}],
          "duenn_fuer":["1"],"tag_labels":{"garten":"Garten"}}
         """)
-        let api = GeschenkeAPI(basis: URL(string: "https://server.test")!, token: "geheim", transport: t)
+        let api = GeschenkeAPI(basis: URL(string: "https://server.test")!, zugang: FesterZugang(), transport: t)
         let antwort = try await api.sammelKarten(
             personen: [SammelPerson(id: "0", profil: testProfil(), gesehen: ["x"]),
                        SammelPerson(id: "1", profil: testProfil(), gesehen: [])],

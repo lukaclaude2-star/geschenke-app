@@ -1,8 +1,8 @@
 name: iOS-App bauen
 
-# Unsigniert: SideStore signiert beim Installieren mit der kostenlosen Apple-ID.
+# Übersetzungsprobe ohne Signatur. Aufs Handy kommt die App nur über TestFlight (testflight.yml).
 # Das Repo ist öffentlich, macOS-Läufe kosten also keine Minuten. Gebaut wird nach jedem Push
-# (alle Zweige), der die App berührt, oder auf Knopfdruck. Aufs Handy kommt nur main (siehe unten).
+# (alle Zweige), der die App berührt, oder auf Knopfdruck.
 
 on:
   workflow_dispatch:
@@ -13,8 +13,7 @@ on:
   push:
     paths: [ios/**, rechtliches/**, .github/workflows/ios-build.yml]
 
-# Nacheinander statt gleichzeitig: Sonst kann ein älterer Build nach einem neueren fertig werden
-# und als neuestes Release auf dem Handy landen. Wartet schon einer, ersetzt ihn der neueste.
+# Nacheinander statt gleichzeitig. Wartet schon einer, ersetzt ihn der neueste.
 concurrency:
   group: ios-build-${{ github.ref }}
   cancel-in-progress: false
@@ -24,7 +23,7 @@ jobs:
     runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 25
     permissions:
-      contents: write  # Release für das Update per Fingertipp anlegen
+      contents: read
     defaults:
       run:
         working-directory: ios
@@ -61,14 +60,11 @@ jobs:
           EOF
 
       - name: Bauen
-        env:
-          APP_TOKEN: ${{ secrets.APP_TOKEN }}
         run: |
           xcodebuild -project Geschenke.xcodeproj -scheme Geschenke \
             -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            APP_TOKEN="$APP_TOKEN" \
             MARKETING_VERSION="1.0.${{ github.run_number }}" \
             CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
             build 2>&1 | grep -E "error:|warning: .*Geschenke|BUILD" || true
@@ -79,23 +75,3 @@ jobs:
           test -f build/Build/Products/Release-iphoneos/Geschenke.app/rechtliches.json
           plutil -lint build/Build/Products/Release-iphoneos/Geschenke.app/PrivacyInfo.xcprivacy
           test "$(/usr/libexec/PlistBuddy -c 'Print :ITSAppUsesNonExemptEncryption' build/Build/Products/Release-iphoneos/Geschenke.app/Info.plist)" = "false"
-
-      - name: IPA packen
-        run: |
-          mkdir Payload
-          cp -R build/Build/Products/Release-iphoneos/Geschenke.app Payload/
-          zip -qr Geschenke.ipa Payload
-
-      # Kein Artifact-Upload: Bei einem öffentlichen Repo könnte jeder die .ipa laden – und darin
-      # steht der App-Token. Deshalb landet sie nur im privaten Repo geschenke-releases.
-      # SideStore-Quelle (Server: /dl/<geheimnis>/source.json) liest immer das neueste Release dort.
-      # Nur von main – Arbeits-Branches landen nie auf dem Handy.
-      - name: Release für Update per Fingertipp
-        if: github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
-          NOTIZ: ${{ github.event.head_commit.message || 'manuell gebaut' }}
-        run: |
-          gh release create "app-${{ github.run_number }}" Geschenke.ipa \
-            --repo lukaclaude2-star/geschenke-releases \
-            --title "App 1.0.${{ github.run_number }}" --notes "$NOTIZ"

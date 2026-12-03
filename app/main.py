@@ -4,11 +4,12 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from app.anmeldung import MAX_ANMELDUNG_BYTES, pruefe_sitzung, router as anmeldung_router
 from app.bilder import ORDNER as BILDER_ORDNER
 from app.config import settings
 from app.download import router as download_router
 from app.rechtliches import router as rechtliches_router
-from app.drossel import Drossel, schluessel_fuer
+from app.drossel import Drossel, geraete_schluessel, schluessel_fuer
 from app.gespraech import naechster_schritt
 from app.karten import karten_fuer, sammel_karten_fuer
 from app.katalog.laden import lade_katalog
@@ -19,15 +20,21 @@ from app.modelle import (ChatAnfrage, ChatAntwort, KartenAnfrage, KartenAntwort,
 from app.profil import profil_aendern, profil_aus_gespraech
 
 
-def pruefe_token(authorization: str | None = Header(default=None)) -> None:
+def pruefe_token(request: Request, authorization: str | None = Header(default=None)) -> None:
     """Die App schickt den Token im Header, nicht in der URL: URLs landen in Logs.
     APP_TOKEN darf mehrere Tokens mit Komma enthalten („neu,alt“): Ein ausgelesener Token lässt
-    sich so mit einem neuen Release austauschen, ohne ältere Installationen sofort auszusperren."""
+    sich so mit einem neuen Release austauschen, ohne ältere Installationen sofort auszusperren.
+
+    Während der Umstellung auf App Attest gilt der Token weiter, daneben die Sitzung aus app/anmeldung.py.
+    Ist APP_TOKEN leer, gilt nur noch die Sitzung."""
     tokens = [t.strip() for t in settings.app_token.split(",") if t.strip()]
     # Bytes statt str: compare_digest wirft bei Nicht-ASCII-Zeichen im Header sonst einen Fehler (500).
     gesendet = (authorization or "").encode()
     gueltig = [hmac.compare_digest(gesendet, f"Bearer {t}".encode()) for t in tokens]
-    if not authorization or not any(gueltig):
+    if authorization and any(gueltig):
+        return
+    request.state.geraet = pruefe_sitzung((authorization or "").removeprefix("Bearer "))
+    if request.state.geraet is None:
         raise HTTPException(status_code=401, detail="Nicht berechtigt")
 
 
@@ -37,7 +44,12 @@ DROSSEL = Drossel(pro_minute=settings.drossel_pro_minute, pro_tag=settings.dross
 
 
 def _gedrosselt(request: Request, kosten: int) -> None:
-    if not DROSSEL.erlaubt(schluessel_fuer(request), kosten):
+    schluessel = [schluessel_fuer(request)]
+    geraet = getattr(request.state, "geraet", None)
+    if geraet:
+        # Dieselbe Grenze auch je Gerät: Adressen lassen sich wechseln, der Geräteschlüssel nicht.
+        schluessel.append(geraete_schluessel(geraet))
+    if not all(DROSSEL.erlaubt(s, kosten) for s in schluessel):
         raise HTTPException(status_code=429, detail="zu_viele_anfragen")
 
 
@@ -71,7 +83,8 @@ async def schutz(request: Request, call_next):
         if laenge is None:
             # Ohne Länge ließe sich ein beliebig großer Rumpf stückweise schicken.
             return JSONResponse(status_code=411, content={"fehler": "laenge_fehlt"})
-        if not laenge.isdigit() or int(laenge) > MAX_ANFRAGE_BYTES:
+        grenze = MAX_ANMELDUNG_BYTES if request.url.path.startswith("/anmeldung/") else MAX_ANFRAGE_BYTES
+        if not laenge.isdigit() or int(laenge) > grenze:
             return JSONResponse(status_code=413, content={"fehler": "zu_gross"})
     antwort = await call_next(request)
     for name, wert in SICHERHEITS_HEADER.items():
@@ -80,6 +93,7 @@ async def schutz(request: Request, call_next):
         antwort.headers.setdefault("Content-Security-Policy", HTML_CSP)
     return antwort
 
+app.include_router(anmeldung_router)
 app.include_router(download_router)
 app.include_router(rechtliches_router)
 # Fotos sind nicht geheim; die App lädt sie wie fremde Produktbilder ohne Token.
