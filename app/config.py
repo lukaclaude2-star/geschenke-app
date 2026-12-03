@@ -5,6 +5,10 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     app_token: str = ""
+    # App Attest (app/anmeldung.py): Siegel-Geheimnis (mind. 32 Zeichen, muss gleich bleiben) und
+    # Apple-Team-ID. Fehlt eins, gibt es keine Anmeldung.
+    anmelde_geheimnis: str = ""
+    apple_team_id: str = ""
     groq_api_key: str = ""
     # Jedes Modell hat bei Groq ein eigenes Gratis-Kontingent; ist eins ausgelastet
     # oder abgeschaltet, springt das nächste ein (siehe Vault: gratis-llm-apis).

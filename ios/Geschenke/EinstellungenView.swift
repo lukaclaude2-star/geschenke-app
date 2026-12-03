@@ -4,7 +4,6 @@ import SwiftUI
 /// Reiter „Einstellungen“: Erscheinung, Schriftgröße, Startbildschirm und Auspacken.
 struct EinstellungenView: View {
     @EnvironmentObject private var zustand: AppZustand
-    @AppStorage(Konfiguration.tokenSchluessel) private var token = ""
     @Environment(\.dynamicTypeSize) private var schriftgroesse
     @State private var zeigeEinfuehrung = false
     @State private var zeigeEinwilligung = false
@@ -73,16 +72,6 @@ struct EinstellungenView: View {
                 .offeneZeilen()
 
                 rechtliches
-
-                // Im App-Store-Build steckt der Token immer drin; das Feld ist nur für Builds ohne Secret.
-                if Konfiguration.tokenImBuild.isEmpty {
-                    Section {
-                        SecureField("Server-Token", text: $token)
-                    } footer: {
-                        Text("Nur nötig, wenn der Token nicht schon beim Bauen mitgegeben wurde.")
-                    }
-                    .offeneZeilen()
-                }
             }
             .zuhauseHintergrund()
             .navigationTitle("Einstellungen")
