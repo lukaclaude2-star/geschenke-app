@@ -26,6 +26,8 @@ struct AppAttestEchtheit: Echtheit {
             return try await tu()
         } catch let fehler as DCError where fehler.code == .serverUnavailable {
             throw EchtheitFehler.spaeter
+        } catch let fehler as DCError where fehler.code == .featureUnsupported {
+            throw EchtheitFehler.nichtUnterstuetzt
         } catch {
             throw EchtheitFehler.ungueltig
         }

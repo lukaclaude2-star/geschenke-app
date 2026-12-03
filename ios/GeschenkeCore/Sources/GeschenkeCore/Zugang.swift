@@ -15,6 +15,8 @@ public enum EchtheitFehler: Error, Equatable {
     case spaeter
     /// Der Schlüssel taugt nicht (mehr): mit einem neuen nochmal.
     case ungueltig
+    /// Dieses Gerät kann App Attest nicht: Nochmal versuchen hilft nicht.
+    case nichtUnterstuetzt
 }
 
 /// Beweis, dass hier die echte App auf einem echten Gerät läuft (in der App: App Attest).
@@ -52,17 +54,24 @@ public actor AppZugang: Zugang {
     private var laufend: Task<String, Error>?
     /// Zählt `vergiss()`: Eine Anmeldung von davor darf danach nichts mehr speichern.
     private var runde = 0
+    private let uhr: @Sendable () -> Date
+    /// Nach einer abgelehnten Anmeldung Ruhe: Sonst erzeugt jede Aktion einen neuen Schlüssel, und Apple drosselt.
+    private var ruheBis: Date?
+    static let ruhezeit: TimeInterval = 600
 
-    public init(basis: URL, transport: Transport & Sendable, echtheit: Echtheit, speicher: AusweisSpeicher) {
+    public init(basis: URL, transport: Transport & Sendable, echtheit: Echtheit, speicher: AusweisSpeicher,
+                uhr: @escaping @Sendable () -> Date = { Date() }) {
         self.basis = basis
         self.transport = transport
         self.echtheit = echtheit
         self.speicher = speicher
+        self.uhr = uhr
     }
 
     public func sitzung() async throws -> String {
         if let aktuell { return aktuell }
         if let laufend { return try await laufend.value }
+        if let ruheBis, uhr() < ruheBis { throw APIFehler.anmeldungGescheitert }
         let jetzt = runde
         // Eigener Task: Bricht eine wartende Ansicht ab, läuft die Anmeldung für die anderen weiter.
         let task = Task { try await self.anmelden(jetzt) }
@@ -86,6 +95,7 @@ public actor AppZugang: Zugang {
         runde += 1
         aktuell = nil
         laufend = nil
+        ruheBis = nil
         speicher.loeschen()
     }
 
@@ -107,6 +117,8 @@ public actor AppZugang: Zugang {
             signatur = try await echtheit.signiere(schluesselID, aufgabe: frage)
         } catch EchtheitFehler.ungueltig {
             return nil
+        } catch EchtheitFehler.nichtUnterstuetzt {
+            throw APIFehler.geraetNichtUnterstuetzt
         } catch {
             throw APIFehler.anmeldungGescheitert
         }
@@ -127,7 +139,13 @@ public actor AppZugang: Zugang {
             if let alt = speicher.laden()?.schluesselID {
                 schluesselID = alt
             } else {
-                do { schluesselID = try await echtheit.neuerSchluessel() } catch { throw APIFehler.anmeldungGescheitert }
+                do {
+                    schluesselID = try await echtheit.neuerSchluessel()
+                } catch EchtheitFehler.nichtUnterstuetzt {
+                    throw APIFehler.geraetNichtUnterstuetzt
+                } catch {
+                    throw APIFehler.anmeldungGescheitert
+                }
                 try pruefe(runde)
                 // Vor der Bestätigung sichern: Ist Apple nicht erreichbar, geht es später mit demselben weiter.
                 speicher.sichern(AusweisStand(schluesselID: schluesselID, ausweis: nil))
@@ -140,6 +158,8 @@ public actor AppZugang: Zugang {
                 try pruefe(runde)
                 speicher.loeschen()
                 continue
+            } catch EchtheitFehler.nichtUnterstuetzt {
+                throw APIFehler.geraetNichtUnterstuetzt
             } catch {
                 throw APIFehler.anmeldungGescheitert
             }
@@ -154,9 +174,11 @@ public actor AppZugang: Zugang {
             } catch APIFehler.server(401) {
                 try pruefe(runde)
                 speicher.loeschen()
+                ruheBis = uhr() + Self.ruhezeit
                 throw APIFehler.server(401)
             }
         }
+        ruheBis = uhr() + Self.ruhezeit
         throw APIFehler.anmeldungGescheitert
     }
 

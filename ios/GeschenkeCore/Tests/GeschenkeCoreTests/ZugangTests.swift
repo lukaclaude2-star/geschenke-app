@@ -77,12 +77,17 @@ private final class FakeSpeicher: AusweisSpeicher, @unchecked Sendable {
     func loeschen() { stand = nil }
 }
 
+private final class FakeUhr: @unchecked Sendable {
+    var jetzt = Date(timeIntervalSince1970: 1_000_000)
+}
+
 final class ZugangTests: XCTestCase {
+    private let uhr = FakeUhr()
     private let server = FakeServer()
     private let echtheit = FakeEchtheit()
     private let speicher = FakeSpeicher()
     private lazy var zugang = AppZugang(basis: URL(string: "https://server.test")!, transport: server,
-                                        echtheit: echtheit, speicher: speicher)
+                                        echtheit: echtheit, speicher: speicher, uhr: { [uhr] in uhr.jetzt })
 
     private func api(darf: @escaping @Sendable () -> Bool = { true }) -> GeschenkeAPI {
         GeschenkeAPI(basis: URL(string: "https://server.test")!, zugang: zugang, transport: server, darfSenden: darf)
@@ -190,5 +195,48 @@ final class ZugangTests: XCTestCase {
         await z.vergiss()
         _ = try? await laeuft.value
         XCTAssertNil(speicher.stand)
+    }
+
+    func testNachAbgelehnterBestaetigungZehnMinutenRuhe() async throws {
+        server.status["/anmeldung/ausweis"] = 401
+        await erwarte(.server(401)) { try await self.zugang.sitzung() }
+        await erwarte(.anmeldungGescheitert) { try await self.zugang.sitzung() }
+        XCTAssertEqual(echtheit.schluessel, 1)
+        XCTAssertEqual(server.anzahl("/anmeldung/ausweis"), 1)
+
+        server.status["/anmeldung/ausweis"] = nil
+        uhr.jetzt += 601
+        _ = try await zugang.sitzung()
+        XCTAssertEqual(echtheit.schluessel, 2)
+    }
+
+    func testZweimalUngueltigSperrtNeueSchluessel() async {
+        echtheit.fehlerBeimBestaetigen = [.ungueltig, .ungueltig]
+        await erwarte(.anmeldungGescheitert) { try await self.zugang.sitzung() }
+        await erwarte(.anmeldungGescheitert) { try await self.zugang.sitzung() }
+        XCTAssertEqual(echtheit.schluessel, 2)
+    }
+
+    func testAppleNichtErreichbarSperrtNicht() async throws {
+        echtheit.fehlerBeimBestaetigen = [.spaeter]
+        await erwarte(.anmeldungGescheitert) { try await self.zugang.sitzung() }
+        _ = try await zugang.sitzung()
+    }
+
+    func testVergissHebtRuheAuf() async throws {
+        server.status["/anmeldung/ausweis"] = 401
+        await erwarte(.server(401)) { try await self.zugang.sitzung() }
+        server.status["/anmeldung/ausweis"] = nil
+        await zugang.vergiss()
+        _ = try await zugang.sitzung()
+    }
+
+    func testAppleKenntAppAttestNicht() async {
+        echtheit.fehlerBeimBestaetigen = [.nichtUnterstuetzt]
+        await erwarte(.geraetNichtUnterstuetzt) { try await self.zugang.sitzung() }
+        speicher.stand = AusweisStand(schluesselID: "k9", ausweis: "a9")
+        uhr.jetzt += 601
+        echtheit.fehlerBeimSignieren = [.nichtUnterstuetzt]
+        await erwarte(.geraetNichtUnterstuetzt) { try await self.zugang.sitzung() }
     }
 }
