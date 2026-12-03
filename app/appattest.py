@@ -55,7 +55,7 @@ def pruefe_bestaetigung(objekt: bytes, aufgabe: str, schluessel_id: bytes, app_i
     """Prüft die Bestätigung von `attestKey` und liefert den öffentlichen Schlüssel (X9.62, unkomprimiert)."""
     try:
         return _bestaetigung(objekt, aufgabe, schluessel_id, app_id, wurzel or WURZEL,
-                             jetzt or dt.datetime.now(dt.UTC))
+                             jetzt or dt.datetime.now(dt.timezone.utc))
     except NichtEcht:
         raise
     except Exception as fehler:  # kaputte Eingaben scheitern in cbor2/cryptography auf viele Arten
