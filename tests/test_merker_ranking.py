@@ -1,7 +1,8 @@
 """SRV-3: Der Ausschluss-Merker entscheidet genau wie der alte Prüfweg (Grundbaustein 3).
 
-Maßstab ist ist_ausgeschlossen aus 9dababd:app/ranking.py, unten wörtlich kopiert. Normal läuft eine feste
-Stichprobe des echten Katalogs (etwa 5 s), mit MERKER_VOLLTEST=1 jeder Schlüssel auf jedem Produkt (Minuten).
+Maßstab ist ist_ausgeschlossen aus 9dababd:app/ranking.py, unten wörtlich kopiert. Verglichen wird auf
+app.main.KATALOG (nur die gezeigten Produkte, Stand 03360e2: 38.365). Normal läuft eine feste Stichprobe
+(gemessen 8–12 s), mit MERKER_VOLLTEST=1 jeder Schlüssel auf jedem Produkt (etwa 9 Minuten).
 """
 
 import os
@@ -120,6 +121,20 @@ def _erste_mit_tag(katalog: list[KatalogProdukt], je_schluessel: int = 3) -> dic
     return erste
 
 
+def _farbe_nur_im_text(katalog: list[KatalogProdukt], je_schluessel: int = 3) -> dict[str, list[int]]:
+    """Farbwort im Text, aber ohne Farb-Tag: Nur so läuft der Vorfilter über beide Wörter, auch das
+    Label mit Umlaut („grün“ zu „gruen“)."""
+    erste: dict[str, list[int]] = {}
+    woerter = {f: {f, FARB_LABELS.get(f, f).lower()} for f in FARBEN}
+    for i, p in enumerate(katalog):
+        _, text = _klein(p.titel, p.beschreibung)
+        for f, varianten in woerter.items():
+            liste = erste.setdefault(f"farbe:{f}", [])
+            if len(liste) < je_schluessel and f not in p.farben and any(w in text for w in varianten):
+                liste.append(i)
+    return erste
+
+
 def _vergleiche(katalog: list[KatalogProdukt], indizes_fuer) -> tuple[list[tuple], dict[str, int]]:
     """Je Schlüssel: alter Weg gegen Merker, erst kalt (füllt), dann warm (liest nur)."""
     abweichungen, treffer = [], {}
@@ -138,11 +153,11 @@ def _vergleiche(katalog: list[KatalogProdukt], indizes_fuer) -> tuple[list[tuple
 
 def test_jeder_schluessel_entscheidet_wie_der_alte_weg(katalog):
     stichprobe, dicht = set(range(0, len(katalog), SCHRITT)), range(0, len(katalog), SCHRITT_DICHT)
-    erste = _erste_mit_tag(katalog)
+    erste, nur_text = _erste_mit_tag(katalog), _farbe_nur_im_text(katalog)
 
     def indizes(s: str):
         if s in VOKABULAR and s.startswith(("thema:", "farbe:", "eigenschaft:")):
-            return sorted(stichprobe | set(erste.get(s, ())))
+            return sorted(stichprobe | set(erste.get(s, ())) | set(nur_text.get(s, ())))
         return dicht
 
     abweichungen, treffer = _vergleiche(katalog, indizes)

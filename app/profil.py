@@ -12,10 +12,10 @@ from app.gespraech import verlauf_text
 from app.ki import frage_json
 from app.modelle import (MAX_AUSSCHLUESSE, MAX_BUDGET, MAX_KURZ, MAX_WORT, Ausschluss, ChatNachricht, Profil,
                          Wunsch)
-from app.vokabular import (ALKOHOL_TAGS, EIGENSCHAFTEN, ERNAEHRUNG, FARBEN, HINWEIS, KINDER_TAGS, KINDERSACHEN,
-                           KINDERSACHEN_UNTER, KLINGEN_TAGS, LEBENSLAGEN, MAX_HINWEIS, NAME, NICHT_DAMEN, NICHT_HERREN,
-                           THEMEN, UNTER_16, UNTER_18, ist_gueltiger_ausschluss, label_fuer, tag_label,
-                           vokabular_text)
+from app.vokabular import (ALKOHOL_TAGS, EIGENSCHAFTEN, ERNAEHRUNG, FARBEN, HEIKEL, HINWEIS, KINDER_TAGS,
+                           KINDERSACHEN, KINDERSACHEN_UNTER, KLINGEN_TAGS, LEBENSLAGEN, MAX_HINWEIS, NAME, NICHT_DAMEN,
+                           NICHT_HERREN, THEMEN, UNTER_16, UNTER_18, ist_gueltiger_ausschluss, label_fuer,
+                           ohne_heikle_saetze, tag_label, vokabular_text)
 
 REGELN = f"""Erlaubte Wunsch-Tags – Themen, eine Zeile je Bereich, genau so geschrieben:
 {vokabular_text()}
@@ -108,13 +108,6 @@ MIN_GEWICHT, MAX_GEWICHT = 0.0, 2.0
 MIT_BABY = frozenset({"baby", "schwangerschaft"})
 # KI-Freitexte kürzen. Ein kürzerer Wortstamm schließt mehr aus, nie weniger.
 MAX_ZUSAMMENFASSUNG = 300
-# Falls die KI die Regel dazu überliest (REC-03): Diagnose oder Religion vor dem Doppelpunkt eines Hinweises
-# fällt weg, die Folge bleibt („Diabetes: kein Zucker“ → „kein Zucker“).
-_HEIKEL = re.compile(
-    r"allergi|diabet|zöliakie|laktose|krebs|tumor|demenz|alzheimer|depress|epilep|arthros|arthritis|rheuma"
-    r"|parkinson|sklerose|autis|adhs|\bblind(?:e[rn]?)?\b|gehörlos|\btaub\b|rollstuhl|behindert|\bkrank\b"
-    r"|krankheit|erkrank|\bmuslim|\bislam|\bjüdi|\bjude\b|\bchrist(?:in|en|lich\w*)?\b|\bkathol|\bevangel"
-    r"|\bhindu|\bbuddhis|\breligi|\bglaube", re.I)
 
 
 def _gewicht(wert) -> float:
@@ -189,6 +182,17 @@ def positive_zahl(wert) -> float | None:
     if isinstance(wert, bool) or not isinstance(wert, (int, float)) or not 0 < wert <= MAX_BUDGET:
         return None
     return float(wert)
+
+
+def _geaendertes_budget(roh: dict, feld: str, bisher: float | None) -> float | None:
+    """Das Budget ist ein harter Filter: Nur ein ausdrückliches null heißt „egal“. Einen kaputten Wert
+    (nan, Text, zu groß) verwirft die Änderung, statt das Limit still aufzuheben."""
+    if feld not in roh:
+        return bisher
+    if roh[feld] is None:
+        return None
+    neu = positive_zahl(roh[feld])
+    return bisher if neu is None else neu
 
 
 def _profil(zusammenfassung: str, wuensche: dict[str, float], ausschluesse: list[str],
@@ -268,21 +272,17 @@ _WOHNORT = re.compile(r"\b(?:wohnt|lebt) in ((?:[A-ZÄÖÜ][a-zäöüß]+)(?: (?
 
 
 def _ohne_diagnose(ausschluesse: list[str]) -> list[str]:
-    """Erst nach dem Abgleich mit dem Text: Der braucht das Thema, um KI-Hinweise zu ersetzen."""
+    """REC-03: Diagnose oder Religion vor dem Doppelpunkt eines Hinweises fällt weg, die Folge bleibt
+    („Diabetes: kein Zucker“ → „kein Zucker“). Erst nach dem Abgleich mit dem Text: Der braucht das
+    Thema, um KI-Hinweise zu ersetzen."""
     ergebnis: list[str] = []
     for s in ausschluesse:
         vor, doppelpunkt, folge = s.removeprefix(HINWEIS).partition(":")
-        if s.startswith(HINWEIS) and doppelpunkt and folge.strip() and _HEIKEL.search(vor):
+        if s.startswith(HINWEIS) and doppelpunkt and folge.strip() and HEIKEL.search(vor):
             s = HINWEIS + folge.strip()
         if s.lower() not in {e.lower() for e in ergebnis}:
             ergebnis.append(s)
     return ergebnis
-
-
-def _ohne_heikle_saetze(text: str) -> str:
-    """REC-03: Diagnose oder Religion fliegt samt Satz raus; was daraus folgt, steht in den Hinweisen.
-    Vor dem Kürzen, sonst wird aus „krank“ am Schnitt „kran“ und rutscht durch."""
-    return " ".join(s for s in re.split(r"(?<=[.!?])\s+", text.strip()) if not _HEIKEL.search(s))
 
 
 def _sagt(muster: re.Pattern, text: str) -> bool:
@@ -347,7 +347,7 @@ def bereinige_profil(roh: dict) -> Profil:
     _ergaenze_hinweise(roh.get("hinweise"), ausschluesse)
     _ergaenze_hinweise([_fan_hinweis(n).removeprefix(HINWEIS) for n in namen], ausschluesse)
     return _profil(
-        _ohne_heikle_saetze(zusammenfassung)[:MAX_ZUSAMMENFASSUNG] if isinstance(zusammenfassung, str) else "",
+        ohne_heikle_saetze(zusammenfassung)[:MAX_ZUSAMMENFASSUNG] if isinstance(zusammenfassung, str) else "",
         wuensche,
         ausschluesse,
         positive_zahl(roh.get("budget_max")),
@@ -380,12 +380,12 @@ def wende_aenderung_an(profil: Profil, roh: dict) -> Profil:
     _ergaenze_hinweise(roh.get("neue_hinweise"), ausschluesse)
     _ergaenze_hinweise([_fan_hinweis(n).removeprefix(HINWEIS) for n in namen], ausschluesse)
 
-    budget = positive_zahl(roh["budget_max"]) if "budget_max" in roh else profil.budget_max
-    budget_min = positive_zahl(roh["budget_min"]) if "budget_min" in roh else profil.budget_min
+    budget = _geaendertes_budget(roh, "budget_max", profil.budget_max)
+    budget_min = _geaendertes_budget(roh, "budget_min", profil.budget_min)
     zusammenfassung = roh.get("zusammenfassung")
-    zusammenfassung = _ohne_heikle_saetze(zusammenfassung) if isinstance(zusammenfassung, str) else ""
+    zusammenfassung = ohne_heikle_saetze(zusammenfassung) if isinstance(zusammenfassung, str) else ""
     if not zusammenfassung:  # auch die alte filtern: Sie kann von vor REC-03 stammen
-        zusammenfassung = _ohne_heikle_saetze(profil.zusammenfassung)
+        zusammenfassung = ohne_heikle_saetze(profil.zusammenfassung)
     return _profil(zusammenfassung[:MAX_ZUSAMMENFASSUNG], wuensche, ausschluesse, budget, budget_min)
 
 
@@ -411,6 +411,8 @@ def _fuer_ki(profil: Profil) -> dict:
 async def profil_aendern(profil: Profil, anweisung: str) -> Profil:
     nutzer = json.dumps({"profil": _fuer_ki(profil), "anweisung": anweisung}, ensure_ascii=False,
                         separators=(",", ":"))
+    # Gegen das Profil nach leerer Antwort: Fällt dabei nur ein heikler Satz weg, ist das keine Änderung.
+    basis = _inhalt(wende_aenderung_an(profil, {}))
     roh = await frage_json(SYSTEM_AENDERN, nutzer, max_tokens=1200,
-                           brauchbar=lambda roh: _inhalt(wende_aenderung_an(profil, roh)) != _inhalt(profil))
+                           brauchbar=lambda roh: _inhalt(wende_aenderung_an(profil, roh)) != basis)
     return _aus_text(wende_aenderung_an(profil, roh), anweisung)

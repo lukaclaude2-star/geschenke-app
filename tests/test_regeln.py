@@ -72,3 +72,10 @@ def test_fuer_alle_gesperrtes_fliegt_schon_beim_bau_raus():
     assert pruefe_regeln(gut(titel="Geschenkbox", kategorie="Lifestyle > CBD-Öle"))
     assert pruefe_regeln(gut(titel="Zigarettenanzünder-Ladegerät", kategorie="Auto")) is None
     assert pruefe_regeln(gut(titel="Lederhandschuhe tabakbraun", kategorie="Mode")) is None
+
+
+def test_vibrator_auch_im_zusammengesetzten_wort():
+    """Ohne Marke: „Satisfyer … Auflegevibrator“ fiel nur wegen der Marke raus."""
+    for titel in ("Auflegevibrator mit 10 Stufen", "Paarvibrator Lila", "Minivibrator", "Zwei Mini-Vibratoren"):
+        assert pruefe_regeln(gut(titel=titel, kategorie="Wellness")), titel
+    assert pruefe_regeln(gut(titel="Rodillo vibratorio en tándem", kategorie="Spielzeug")) is None

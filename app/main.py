@@ -1,10 +1,12 @@
+import asyncio
 import hmac
 import logging
+import weakref
 from collections.abc import Callable
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError, ResponseValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
@@ -105,10 +107,37 @@ SICHERHEITS_HEADER = {
 }
 HTML_CSP = ("default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; "
             "form-action 'none'; frame-ancestors 'none'")
+# Höchstens so viele geschützte Anfragen gleichzeitig: Eine volle Anfrage braucht geparst bis zu 25 MB, und
+# 15 davon (eine Minute Drossel einer einzigen Adresse) brachten Render Free mit der Grundlast über 512 MB.
+# Wartende lesen ihren Rumpf noch nicht; uvicorn hält dann höchstens 64 KB je Verbindung und bremst den Rest.
+GLEICHZEITIG = 4
+WARTEZEIT_SEKUNDEN = 10
+# Je Ereignisschleife eine Semaphore: Sie hängt an der Schleife, in der sie zum ersten Mal wartet, und der
+# TestClient startet für jede Anfrage eine neue. Auf Render gibt es nur eine.
+_PLAETZE: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Semaphore] = weakref.WeakKeyDictionary()
+
+
+def _plaetze() -> asyncio.Semaphore:
+    schleife = asyncio.get_running_loop()
+    if schleife not in _PLAETZE:
+        _PLAETZE[schleife] = asyncio.Semaphore(GLEICHZEITIG)
+    return _PLAETZE[schleife]
+
+
+def _mit_schutzheadern(antwort: Response) -> Response:
+    for name, wert in SICHERHEITS_HEADER.items():
+        antwort.headers.setdefault(name, wert)
+    if antwort.headers.get("content-type", "").startswith("text/html"):
+        antwort.headers.setdefault("Content-Security-Policy", HTML_CSP)
+    return antwort
 
 
 @app.middleware("http")
 async def schutz(request: Request, call_next):
+    return _mit_schutzheadern(await _durchlassen(request, call_next))
+
+
+async def _durchlassen(request: Request, call_next) -> Response:
     if request.method == "POST":
         laenge = request.headers.get("content-length")
         if laenge is None:
@@ -119,30 +148,45 @@ async def schutz(request: Request, call_next):
     abgewiesen = _vorab_abgewiesen(request)
     if abgewiesen is not None:
         return abgewiesen
-    antwort = await call_next(request)
-    for name, wert in SICHERHEITS_HEADER.items():
-        antwort.headers.setdefault(name, wert)
-    if antwort.headers.get("content-type", "").startswith("text/html"):
-        antwort.headers.setdefault("Content-Security-Policy", HTML_CSP)
-    return antwort
+    if request.url.path not in GESCHUETZTE_PFADE:
+        return await call_next(request)
+    plaetze = _plaetze()
+    try:
+        await asyncio.wait_for(plaetze.acquire(), WARTEZEIT_SEKUNDEN)
+    except TimeoutError:
+        return JSONResponse(status_code=503, content={"fehler": "ausgelastet"}, headers={"Retry-After": "5"})
+    try:
+        return await call_next(request)
+    finally:
+        plaetze.release()
 
 
 def _vorab_abgewiesen(request: Request) -> JSONResponse | None:
     """Noch bevor der Rumpf gelesen und geparst wird: Ein falscher Token oder eine volle Drossel kostet
     so keinen Speicher. Gezählt wird schon hier, nicht erst in der Route: Sonst kämen gleichzeitige
     Anfragen alle an der Drossel vorbei, weil jede ihren Rumpf liest, bevor die erste zählt."""
+    # Bei jeder Anfrage, nicht nur beim Zählen: Manche Drossel zählt tagelang nicht, die Zähler
+    # sollen trotzdem nach einem Tag weg sein (Datenschutzerklärung).
+    for drossel in (DROSSEL, KI_DROSSEL, FEHLVERSUCHE):
+        drossel.aufraeumen()
     pfad = request.url.path
     if pfad not in GESCHUETZTE_PFADE:
         return None
     zu_viele = JSONResponse(status_code=429, content={"detail": "zu_viele_anfragen"})
-    if FEHLVERSUCHE.gesperrt(schluessel_fuer(request)):
-        # Auch ein richtiger Token wird dann nicht mehr geprüft, sonst ginge das Raten weiter.
-        return zu_viele
+    schluessel = schluessel_fuer(request)
     if not token_gueltig(request):
-        _erlaubt(FEHLVERSUCHE, request)
+        # Die Sperre trifft nur falsche Tokens: Hinter derselben Adresse (Schul-WLAN, Mobilfunk) sitzen
+        # auch echte Nutzer. Der Token steht ohnehin in jeder App, Raten bringt nichts.
+        if not FEHLVERSUCHE.erlaubt(schluessel):
+            return zu_viele
         return JSONResponse(status_code=401, content={"detail": "Nicht berechtigt"})
-    if not _erlaubt(DROSSEL, request) or (pfad in KI_PFADE and not _erlaubt(KI_DROSSEL, request)):
+    ki = pfad in KI_PFADE
+    # Erst prüfen, dann zählen: Lehnt die KI-Drossel ab, bleibt das allgemeine Kontingent unberührt.
+    if DROSSEL.gesperrt(schluessel) or (ki and KI_DROSSEL.gesperrt(schluessel)):
         return zu_viele
+    DROSSEL.erlaubt(schluessel)
+    if ki:
+        KI_DROSSEL.erlaubt(schluessel)
     request.state.vorab_gezaehlt = True
     return None
 

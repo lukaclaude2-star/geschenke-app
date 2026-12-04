@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
-from app.vokabular import ist_gueltiger_ausschluss
+from app.vokabular import ist_gueltiger_ausschluss, ohne_heikle_saetze
 
 # Grenzen gegen Missbrauch (Plan 2026-11-05). Zu lange Texte und Listen werden gekürzt statt
 # abgelehnt: Ein eingefügter Roman oder ein über Monate gewachsenes Profil soll die App nicht
@@ -35,6 +35,12 @@ def gekuerzt(wert, laenge: int = MAX_TEXT):
 
 def kurz(wert):
     return gekuerzt(wert, MAX_KURZ)
+
+
+def zusammenfassung_ohne_heikles(wert):
+    """REC-03 an einer Stelle: Die Zusammenfassung geht an die KI (Ändern, Gegencheck, Ideen), auch wenn
+    sie vom Handy kommt und von vor dem Filter stammt. Erst filtern, dann kürzen."""
+    return gekuerzt(ohne_heikle_saetze(wert)) if isinstance(wert, str) else wert
 
 
 def letzte_gesehen(wert):
@@ -144,7 +150,7 @@ class Profil(BaseModel):
     budget_min: float | None = Field(default=None, ge=0, le=MAX_BUDGET, allow_inf_nan=False)
     budget_max: float | None = Field(default=None, ge=0, le=MAX_BUDGET, allow_inf_nan=False)
 
-    _zusammenfassung_kuerzen = field_validator("zusammenfassung", mode="before")(gekuerzt)
+    _zusammenfassung_filtern = field_validator("zusammenfassung", mode="before")(zusammenfassung_ohne_heikles)
     _wuensche_begrenzen = field_validator("wuensche", mode="before")(staerkste_wuensche)
     _doppelte_weg = field_validator("ausschluesse", mode="before")(ohne_doppelte)
 
