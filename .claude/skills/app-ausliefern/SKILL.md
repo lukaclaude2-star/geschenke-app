@@ -8,8 +8,9 @@ description: Use when a change to the Geschenke iPhone app (ios/**) is finished 
 Es gibt kein lokales Swift und keinen Mac. Die CI ist der Compiler. Auf Lukas iPhone kommt
 eine Version **immer über TestFlight** (Luka, 01.12.2026: „mach das bitte immer automatisch
 auf TestFlight“). Den Upload startet man per Hand (`testflight.yml`, nur `workflow_dispatch`),
-direkt nach dem Merge, ohne nachzufragen. Nebenbei legt jeder Build auf main noch das
-SideStore-Release `app-<run_number>` im privaten Repo `geschenke-releases` an (Reserve).
+direkt nach dem Merge, ohne nachzufragen. SideStore gibt es nicht mehr: Seit dem Token-Schutz
+(App Attest) kann sich ein selbst signierter Build nicht am Server anmelden, die /dl-Route ist
+weg (05.12.2026).
 
 ## Ablauf
 
@@ -48,8 +49,6 @@ SideStore-Release `app-<run_number>` im privaten Repo `geschenke-releases` an (R
    wartender Lauf auf main darf abgebrochen werden, wenn ein neuerer ihn enthält.
 7. **Luka Bescheid geben:** TestFlight-Build „1.0 (<B>)“, was er auf dem iPhone testen
    soll. In der TestFlight-App aktualisieren, sobald der Build dort auftaucht.
-   SideStore nur noch erwähnen, wenn TestFlight nicht geht
-   (`gh release list --repo lukaclaude2-star/geschenke-releases --limit 3`).
 
 ## Stolpersteine
 

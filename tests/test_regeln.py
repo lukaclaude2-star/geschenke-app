@@ -79,3 +79,18 @@ def test_vibrator_auch_im_zusammengesetzten_wort():
     for titel in ("Auflegevibrator mit 10 Stufen", "Paarvibrator Lila", "Minivibrator", "Zwei Mini-Vibratoren"):
         assert pruefe_regeln(gut(titel=titel, kategorie="Wellness")), titel
     assert pruefe_regeln(gut(titel="Rodillo vibratorio en tándem", kategorie="Spielzeug")) is None
+
+
+def test_dessous_fuer_alle_gesperrt():
+    """Luka 03.12.2026: Dessous sperren, der Altersfragebogen sagt „erotische Anspielungen: nie“."""
+    for titel, kategorie in (("String Melda - Schwarz", "Hunkemöller > Home / Slips / Alle Slips"),
+                             ("Pyjama Shorts Cotton Stripe", "Hunkemöller > Home / Nachtwäsche / Alle Nachtwäsche"),
+                             ("Korsett Chalice", "Hunkemöller > Home / Neuheiten / Korsett Chalice"),
+                             ("Red Boudoir Negligee", "Bekleidung"),
+                             ("Spitzentop", "Damen > Lingerie")):
+        assert pruefe_regeln(gut(titel=titel, kategorie=kategorie)), titel
+    for titel, kategorie in (("Bikini-Top Scallop", "Hunkemöller > Home / Bademode / Alle Bademode"),
+                             ("Strandtasche Goldie", "Hunkemöller > Home / Accessoires / Alle Accessoires"),
+                             ("Sport-BH Fastim", "Sport > Damen"),
+                             ("Herren Retroshorts 3er-Pack", "Mey > Herren > Wäsche")):
+        assert pruefe_regeln(gut(titel=titel, kategorie=kategorie)) is None, titel

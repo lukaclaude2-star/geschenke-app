@@ -36,6 +36,10 @@ TAGES_TOKEN_JE_MODELL = 200_000
 ZEICHEN_JE_TOKEN = 3  # grob für deutschen Text, eher zu viele Token geschätzt
 SPERRE_NACH_429 = 60.0  # wenn Groq keine Wartezeit nennt
 MAX_SPERRE = 86_400.0
+# Globales KI-Budget (SRV-2, Luka 03.12.2026: kein bezahlter Tarif): Das letzte Drittel des Tageskontingents
+# aller Modelle bleibt für Profile und den Gegencheck. Chat-Nachfragen und Ideenkarten haben einen Weg
+# ohne KI (Schlussfrage, nur Produkte) und weichen schon vorher.
+RESERVE_ANTEIL = 0.3
 
 
 class KiUeberlastet(RuntimeError):
@@ -113,6 +117,12 @@ def _hat_platz(modell: str, bedarf: int, max_tokens: int) -> bool:
     return k.token_frei + (k.token_limit - k.token_frei) * anteil >= bedarf
 
 
+def tagesrest(modelle: list[str]) -> float:
+    """Anteil des Tageskontingents der Kette, der heute noch frei ist (0 bis 1)."""
+    frei = sum(max(0, TAGES_TOKEN_JE_MODELL - _kontingent(m).verbraucht) for m in modelle)
+    return frei / (TAGES_TOKEN_JE_MODELL * len(modelle)) if modelle else 0.0
+
+
 def _verbrauch(antwort: httpx.Response, geschaetzt: int) -> int:
     """Gecachte Token zählen bei Groq nicht mit. Ohne usage gilt die Schätzung."""
     try:
@@ -181,17 +191,22 @@ def _json_aus(antwort: httpx.Response) -> dict | None:
 async def frage_json(system: str, nutzer: str, *, client: httpx.AsyncClient | None = None,
                      max_tokens: int = 1500, modelle: list[str] | None = None,
                      zeitlimit: float | None = None,
-                     brauchbar: Callable[[dict], bool] | None = None) -> dict:
+                     brauchbar: Callable[[dict], bool] | None = None, verzichtbar: bool = False) -> dict:
     """modelle: eigene Kette statt settings.ki_modelle (der Katalog-Bau fragt je Arbeiter ein Modell).
     brauchbar: Ist eine Antwort zwar gültiges JSON, aber unbrauchbar (gpt-oss-20b liefert bei
     Profil-Änderungen manchmal `{}`), fragt die Kette das nächste Modell. Bleibt es dabei, kommt die
-    erste solche Antwort zurück: Dann gibt es vermutlich wirklich nichts zu tun."""
+    erste solche Antwort zurück: Dann gibt es vermutlich wirklich nichts zu tun.
+    verzichtbar: Der Aufrufer kommt ohne KI aus. Dann fragt die Kette nicht mehr, sobald nur noch die
+    Reserve (RESERVE_ANTEIL) übrig ist, und es kommt gleich KiUeberlastet."""
+    modelle = modelle or settings.ki_modelle
+    if verzichtbar and tagesrest(modelle) < RESERVE_ANTEIL:
+        logger.info("Groq: nur noch die Reserve frei, verzichtbare Anfrage ohne KI")
+        raise KiUeberlastet("Reserve")
     grenze = zeitlimit or GESAMT_ZEITLIMIT
     unbrauchbar: list[dict] = []
     try:
         async with asyncio.timeout(grenze):
-            return await _kette(system, nutzer, client, max_tokens, modelle or settings.ki_modelle,
-                                brauchbar, unbrauchbar)
+            return await _kette(system, nutzer, client, max_tokens, modelle, brauchbar, unbrauchbar)
     except TimeoutError:
         logger.warning("Groq: Gesamt-Zeitlimit von %s s überschritten", grenze)
         if unbrauchbar:

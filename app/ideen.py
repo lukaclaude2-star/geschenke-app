@@ -84,7 +84,8 @@ async def ideen_karten(profil: Profil, anzahl: int, gesehen: set[str],
         "schon_gezeigt": sorted(i.removeprefix("idee:") for i in gesehen if i.startswith("idee:"))[:MAX_SCHON_GEZEIGT],
     }
     try:
-        antwort = await frage_json(SYSTEM, json.dumps(anfrage, ensure_ascii=False), max_tokens=1500)
+        antwort = await frage_json(SYSTEM, json.dumps(anfrage, ensure_ascii=False), max_tokens=1500,
+                                   verzichtbar=True)
     except KiUeberlastet:
         return []
 

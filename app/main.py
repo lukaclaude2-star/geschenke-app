@@ -12,17 +12,16 @@ from pydantic import ValidationError
 
 from app.bilder import ORDNER as BILDER_ORDNER
 from app.config import settings
-from app.download import router as download_router
 from app.rechtliches import router as rechtliches_router
 from app.drossel import Drossel, schluessel_fuer
 from app.gespraech import naechster_schritt
-from app.karten import karten_fuer, sammel_karten_fuer
+from app.karten import KiDrosselVoll, karten_fuer, sammel_karten_fuer
 from app.katalog.laden import lade_katalog
 from app.ki import KiUeberlastet
-from app.modelle import (ChatAnfrage, ChatAntwort, KartenAnfrage, KartenAntwort, KartenSammelAnfrage,
+from app.modelle import (MAX_AUSSCHLUESSE, ChatAnfrage, ChatAntwort, KartenAnfrage, KartenAntwort, KartenSammelAnfrage,
                          KartenSammelAntwort, Profil,
                          ProfilAendernAnfrage, ProfilAusGespraechAnfrage)
-from app.profil import profil_aendern, profil_aus_gespraech
+from app.profil import ZuVieleAusschluesse, profil_aendern, profil_aus_gespraech
 
 logger = logging.getLogger(__name__)
 
@@ -82,8 +81,8 @@ async def ki_drosseln(request: Request) -> None:
 
 
 def _ki_frei(request: Request) -> Callable[[], bool]:
-    """Für /karten: Ideenkarten fragen die KI nur bei dünnem Ergebnis. Erst dann zählt die KI-Drossel,
-    und ist sie voll, kommen die Karten ohne Ideen statt einer Fehlermeldung."""
+    """Für /karten: Ideenkarten fragen die KI nur bei dünnem Ergebnis, der Gegencheck nur bei Hinweisen.
+    Erst dann zählt die KI-Drossel. Ist sie voll, kommen die Karten ohne Ideen; ohne Gegencheck gibt es 429."""
     return lambda: _erlaubt(KI_DROSSEL, request)
 
 
@@ -191,7 +190,6 @@ def _vorab_abgewiesen(request: Request) -> JSONResponse | None:
     return None
 
 
-app.include_router(download_router)
 app.include_router(rechtliches_router)
 # Fotos sind nicht geheim; die App lädt sie wie fremde Produktbilder ohne Token.
 app.mount("/beispielbilder", StaticFiles(directory=BILDER_ORDNER, check_dir=False), name="beispielbilder")
@@ -204,6 +202,17 @@ KATALOG = lade_katalog(settings.katalog_pfad)
 @app.exception_handler(KiUeberlastet)
 async def ki_ueberlastet(_: Request, __: KiUeberlastet) -> JSONResponse:
     return JSONResponse(status_code=503, content={"fehler": "ki_ueberlastet"})
+
+
+@app.exception_handler(ZuVieleAusschluesse)
+async def zu_viele_ausschluesse(_: Request, __: ZuVieleAusschluesse) -> JSONResponse:
+    # Eigener Status: Die App zeigt dafür eine eigene Meldung, ohne den Antworttext lesen zu müssen.
+    return JSONResponse(status_code=409, content={"fehler": "zu_viele_ausschluesse", "hoechstens": MAX_AUSSCHLUESSE})
+
+
+@app.exception_handler(KiDrosselVoll)
+async def ki_drossel_voll(_: Request, __: KiDrosselVoll) -> JSONResponse:
+    return JSONResponse(status_code=429, content={"detail": "zu_viele_anfragen"})
 
 
 def _ohne_eingaben(fehler) -> list[dict]:
@@ -219,7 +228,7 @@ async def ungueltige_anfrage(_: Request, fehler: RequestValidationError) -> JSON
 
 @app.exception_handler(ValidationError)
 async def ungueltige_daten(request: Request, fehler: ValidationError) -> JSONResponse:
-    # Ein Modell, das erst in der Route entsteht, etwa ein geändertes Profil mit zu vielen Ausschlüssen.
+    # Ein Modell, das erst in der Route entsteht und nicht passt (zu viele Ausschlüsse fängt ZuVieleAusschluesse).
     # Ohne Handler gäbe es eine 500, deren Traceback die Eingaben samt Gesprächstext ins Log schreibt.
     logger.warning("Ungültige Daten in %s: %s", request.url.path, _ohne_eingaben(fehler.errors()))
     return JSONResponse(status_code=422, content={"detail": _ohne_eingaben(fehler.errors())})

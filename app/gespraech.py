@@ -78,7 +78,7 @@ async def naechster_schritt(a: ChatAnfrage) -> ChatAntwort:
         return schluss
 
     try:
-        antwort = await frage_json(SYSTEM, verlauf_text(a.nachrichten), max_tokens=600)
+        antwort = await frage_json(SYSTEM, verlauf_text(a.nachrichten), max_tokens=600, verzichtbar=True)
     except KiUeberlastet:
         return schluss
 

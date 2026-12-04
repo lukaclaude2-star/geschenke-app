@@ -195,8 +195,15 @@ def _geaendertes_budget(roh: dict, feld: str, bisher: float | None) -> float | N
     return bisher if neu is None else neu
 
 
+class ZuVieleAusschluesse(Exception):
+    """Mehr harte Ausschlüsse, als ein Profil fasst. Kürzen hieße einen zu ignorieren (Grundbaustein 3),
+    darum eine klare Meldung statt eines Fehlers (Luka 03.12.2026)."""
+
+
 def _profil(zusammenfassung: str, wuensche: dict[str, float], ausschluesse: list[str],
             budget: float | None, budget_min: float | None = None) -> Profil:
+    if len(ausschluesse) > MAX_AUSSCHLUESSE:
+        raise ZuVieleAusschluesse()
     if budget is not None and budget_min is not None and budget_min > budget:
         budget, budget_min = budget_min, budget  # KI hat die Grenzen vertauscht
     return Profil(

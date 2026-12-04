@@ -65,6 +65,11 @@ GEGENCHECK_MAX = 45
 SAMMEL_ZEITLIMIT = 40.0
 
 
+class KiDrosselVoll(Exception):
+    """Der Gegencheck kann nicht laufen, weil die KI-Drossel voll ist. Dann 429 statt Karten, die
+    niemand gegen die Hinweise geprüft hat (Luka 03.12.2026)."""
+
+
 def unterversorgt(pool: list[tuple[float, KatalogProdukt]], profil: Profil) -> list[str]:
     """Wünsche, zu denen es (fast) keine direkt passenden Produkte gibt – z. B. Gaming."""
     luecken: list[str] = []
@@ -92,9 +97,12 @@ async def stapel_fuer(pool: list[tuple[float, KatalogProdukt]], profil: Profil, 
                       gesehen: set[str], ki_erlaubt: Callable[[], bool] = lambda: True) -> tuple[list[Karte], bool]:
     """Produkte plus Ideenkarten: Ideen füllen auf, wenn es dünn wird, und bekommen reservierte
     Plätze für Wünsche ohne passende Produkte. Fällt die KI aus oder verbietet ki_erlaubt (die
-    KI-Drossel) die Ideen, füllen weitere Produkte auf."""
+    KI-Drossel) die Ideen, füllen weitere Produkte auf. Den Gegencheck zählt die KI-Drossel auch,
+    ist sie voll, gibt es KiDrosselVoll."""
     if hinweise_von(profil):
         vorrat, _ = waehle_aus(pool, min(GEGENCHECK_VORRAT * anzahl, GEGENCHECK_MAX))
+        if vorrat and not ki_erlaubt():
+            raise KiDrosselVoll()
         passend = await ohne_unpassende(vorrat, profil)
         punkte = {p.id: wert for wert, p in pool}
         pool = [(punkte[p.id], p) for p in passend]
