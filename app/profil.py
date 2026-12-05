@@ -10,11 +10,12 @@ import re
 
 from app.gespraech import verlauf_text
 from app.ki import frage_json
-from app.modelle import MAX_AUSSCHLUESSE, MAX_KURZ, Ausschluss, ChatNachricht, Profil, Wunsch
-from app.vokabular import (ALKOHOL_TAGS, EIGENSCHAFTEN, ERNAEHRUNG, FARBEN, HINWEIS, KINDER_TAGS, KINDERSACHEN,
-                           KINDERSACHEN_UNTER, KLINGEN_TAGS, LEBENSLAGEN, MAX_HINWEIS, NAME, NICHT_DAMEN, NICHT_HERREN,
-                           THEMEN, UNTER_16, UNTER_18, ist_gueltiger_ausschluss, label_fuer, tag_label,
-                           vokabular_text)
+from app.modelle import (MAX_AUSSCHLUESSE, MAX_BUDGET, MAX_KURZ, MAX_WORT, Ausschluss, ChatNachricht, Profil,
+                         Wunsch)
+from app.vokabular import (ALKOHOL_TAGS, EIGENSCHAFTEN, ERNAEHRUNG, FARBEN, HEIKEL, HINWEIS, KINDER_TAGS,
+                           KINDERSACHEN, KINDERSACHEN_UNTER, KLINGEN_TAGS, LEBENSLAGEN, MAX_HINWEIS, NAME, NICHT_DAMEN,
+                           NICHT_HERREN, THEMEN, UNTER_16, UNTER_18, ist_gueltiger_ausschluss, label_fuer,
+                           ohne_heikle_saetze, tag_label, vokabular_text)
 
 REGELN = f"""Erlaubte Wunsch-Tags – Themen, eine Zeile je Bereich, genau so geschrieben:
 {vokabular_text()}
@@ -39,11 +40,15 @@ der Küche“ → Hinweis „hat schon alles in der Küche“. Eine Allergie geg
 tierallergien ("tier" in Einzahl, klein; mag_tier: ob sie das Tier trotzdem mag), nicht in ausschluesse.
 Eine Lebensmittelallergie (Nüsse) ist ein wort-Ausschluss.
 hinweise: alles, was bei der Auswahl zählt, aber in kein Stichwort passt, je höchstens 8 Wörter:
-Einschränkungen („Arthrose in den Händen: nichts Fummeliges“, „blind“, „Rollstuhl“), Platz, Wohnort,
+Einschränkungen nur mit ihrer Folge („Hände eingeschränkt: nichts Fummeliges“, „nichts, was man sehen
+muss“, „nichts zum Laufen oder Stehen“), Platz, Wohnort,
 Anfänger, frühere Hobbys („hat früher gebastelt“ → kein voller Wunsch), eine heikle Situation („Mann
 gestorben: nichts Romantisches, nichts Fröhlich-Lautes“), eine distanzierte Beziehung („Chef: nichts
 Intimes oder Romantisches“), Fan von („Fan vom BVB: kein anderer Verein“), Geschenk für zwei, kein
 Schnickschnack, nur Nützliches. Leere Liste, wenn es nichts davon gibt.
+Krankheiten, Diagnosen, Behinderungen, Religion und Glaube kommen nie selbst ins Profil, auch nicht in
+zusammenfassung oder hinweise – nur, was daraus fürs Geschenk folgt: „hat Diabetes“ → Hinweis „kein
+Zucker“; „isst als Muslimin halal“ → ernaehrung:halal; „sitzt im Rollstuhl“ → Hinweis „nichts zum Laufen oder Stehen“.
 namen: Eigennamen, die die Person mag und die es nicht als Wunsch-Tag gibt – Verein, Musik-Act, Autor,
 Serie, Marke, Spiel –, so wie sie auf Produkten stehen (BVB → "BVB" und "Borussia Dortmund").
 Nie der Name der beschenkten Person. Zusätzlich das passende Wunsch-Tag vergeben.
@@ -55,7 +60,7 @@ Alter und Situation der beschenkten Person ernst nehmen:
   dem Kunden („mit der ich ein Kind habe“, „ist schwanger“). Schwanger → zusätzlich Wunsch "schwangerschaft",
   gerade Mutter oder Vater geworden → Wunsch "baby". Enkel, Nichten oder ein Beruf mit Kindern zählen nicht.
 - Interessen immer für dieses Alter deuten: Malt und bastelt eine Erwachsene, nie "kinder" vergeben.
-- Nenne in der zusammenfassung Alter und Beziehung, wenn sie bekannt sind.
+- Nenne in der zusammenfassung (ein kurzer Satz) Alter und Beziehung, wenn sie bekannt sind.
 Nur aufnehmen, was im Text wirklich steht – nichts dazuerfinden. Prüfe zum Schluss jeden Teilsatz der
 Beschreibung: Steckt er in wuensche, ausschluesse, hinweise oder namen? Fehlt einer, ergänze ihn.
 Beispiele:
@@ -63,7 +68,7 @@ Beispiele:
 „Mutter, hat schon alles in der Küche und wenig Platz“ → wuensche kochen;
  hinweise "hat schon alle Küchengeräte", "wenig Platz: nichts Großes".
 „Opa, Arthrose, hat früher gern gebastelt“ → wuensche basteln 0.5;
- hinweise "Arthrose: nichts Fummeliges", "bastelt nicht mehr selbst"; keine Ausschlüsse.
+ hinweise "Hände eingeschränkt: nichts Fummeliges", "bastelt nicht mehr selbst"; keine Ausschlüsse.
 „Katzenallergie, liebt aber Katzen“ → wuensche katze; tierallergien {{"tier": "katze", "mag_tier": true}}; keine Ausschlüsse.
 „Tante, ihr Mann ist gerade gestorben, sie liest gern“ → wuensche lesen; hinweise "Mann gestorben: nichts
  Romantisches, keine Herzen, nichts für zwei"."""
@@ -101,6 +106,8 @@ Ein neues Gewicht für einen bestehenden Wunsch steht in neue_wuensche.
 
 MIN_GEWICHT, MAX_GEWICHT = 0.0, 2.0
 MIT_BABY = frozenset({"baby", "schwangerschaft"})
+# KI-Freitexte kürzen. Ein kürzerer Wortstamm schließt mehr aus, nie weniger.
+MAX_ZUSAMMENFASSUNG = 300
 
 
 def _gewicht(wert) -> float:
@@ -162,21 +169,41 @@ def _ausschluss_schluessel(roh) -> list[str]:
         if not isinstance(schluessel, str):
             continue
         art, _, wert = schluessel.strip().partition(":")
-        schluessel = f"{art}:{wert.strip().lower()}" if art == "wort" else f"{art}:{wert.strip()}"
+        schluessel = f"{art}:{wert.strip().lower()[:MAX_WORT].strip()}" if art == "wort" else f"{art}:{wert.strip()}"
         if ist_gueltiger_ausschluss(schluessel) and schluessel not in ergebnis:
             ergebnis.append(schluessel)
     return ergebnis
 
 
 def positive_zahl(wert) -> float | None:
-    """Zahl > 0 aus KI-JSON, sonst None (auch bei true/false und Text)."""
-    if isinstance(wert, bool) or not isinstance(wert, (int, float)) or wert <= 0:
+    """Zahl > 0 bis MAX_BUDGET aus KI-JSON, sonst None (auch bei true/false, Text, inf und nan)."""
+    # So herum, weil jeder Vergleich mit nan falsch ist: nan fliegt mit raus, riesige Ganzzahlen
+    # fliegen raus, bevor float() an ihnen scheitert.
+    if isinstance(wert, bool) or not isinstance(wert, (int, float)) or not 0 < wert <= MAX_BUDGET:
         return None
     return float(wert)
 
 
+def _geaendertes_budget(roh: dict, feld: str, bisher: float | None) -> float | None:
+    """Das Budget ist ein harter Filter: Nur ein ausdrückliches null heißt „egal“. Einen kaputten Wert
+    (nan, Text, zu groß) verwirft die Änderung, statt das Limit still aufzuheben."""
+    if feld not in roh:
+        return bisher
+    if roh[feld] is None:
+        return None
+    neu = positive_zahl(roh[feld])
+    return bisher if neu is None else neu
+
+
+class ZuVieleAusschluesse(Exception):
+    """Mehr harte Ausschlüsse, als ein Profil fasst. Kürzen hieße einen zu ignorieren (Grundbaustein 3),
+    darum eine klare Meldung statt eines Fehlers (Luka 03.12.2026)."""
+
+
 def _profil(zusammenfassung: str, wuensche: dict[str, float], ausschluesse: list[str],
             budget: float | None, budget_min: float | None = None) -> Profil:
+    if len(ausschluesse) > MAX_AUSSCHLUESSE:
+        raise ZuVieleAusschluesse()
     if budget is not None and budget_min is not None and budget_min > budget:
         budget, budget_min = budget_min, budget  # KI hat die Grenzen vertauscht
     return Profil(
@@ -216,7 +243,7 @@ def _setze_tierallergien(roh, wuensche: dict[str, float], ausschluesse: list[str
         tier = a.get("tier") if isinstance(a, dict) else None
         if not isinstance(tier, str) or not (tier := tier.strip().lower()):
             continue
-        _ergaenze_hinweise([f"{tier.title()}-Allergie: nur Motive, keine Tierhaltung oder Begegnung"],
+        _ergaenze_hinweise([f"{tier.title()}: nur Motive, keine Tierhaltung oder Begegnung"],
                            ausschluesse)
         if a.get("mag_tier") is True:
             for art in ("wort", "thema"):
@@ -236,8 +263,8 @@ _ERNAEHRUNG_IM_TEXT = [
 ]
 _HINWEIS_IM_TEXT = [
     (re.compile(r"\banfänger|(?:gerade|frisch|neu|erst)\b[^.,;\n]{0,40}\bangefangen|kann noch nichts", re.I), "Anfänger: keine Profi-Ausrüstung"),
-    (re.compile(r"rollstuhl", re.I), "Rollstuhl: kein Fahrrad, nichts zum Laufen oder Stehen"),
-    (re.compile(r"\bist (?!nicht )(?:\w+ )?blind\b|\bblinde[rn]?\b", re.I), "blind: nichts, was man sehen muss"),
+    (re.compile(r"rollstuhl", re.I), "nichts zum Laufen oder Stehen, kein Fahrrad"),
+    (re.compile(r"\bist (?!nicht )(?:\w+ )?blind\b|\bblinde[rn]?\b", re.I), "nichts, was man sehen muss"),
     (re.compile(r"gestorben|verstorben|\bwitwe|in trauer", re.I), "Trauer: nichts Romantisches, keine Herzen, nichts für zwei"),
     (re.compile(r"(?:mein|meine|unser|unsere) (?:chef|vorgesetzt|boss)|ist mein(?:e)? chef", re.I),
      "Chef oder Chefin: nichts Intimes oder Romantisches"),
@@ -251,6 +278,20 @@ _HINWEIS_IM_TEXT = [
 _WOHNORT = re.compile(r"\b(?:wohnt|lebt) in ((?:[A-ZÄÖÜ][a-zäöüß]+)(?: (?:am|an der)? ?[A-ZÄÖÜ][a-zäöüß]+)?)")
 
 
+def _ohne_diagnose(ausschluesse: list[str]) -> list[str]:
+    """REC-03: Diagnose oder Religion vor dem Doppelpunkt eines Hinweises fällt weg, die Folge bleibt
+    („Diabetes: kein Zucker“ → „kein Zucker“). Erst nach dem Abgleich mit dem Text: Der braucht das
+    Thema, um KI-Hinweise zu ersetzen."""
+    ergebnis: list[str] = []
+    for s in ausschluesse:
+        vor, doppelpunkt, folge = s.removeprefix(HINWEIS).partition(":")
+        if s.startswith(HINWEIS) and doppelpunkt and folge.strip() and HEIKEL.search(vor):
+            s = HINWEIS + folge.strip()
+        if s.lower() not in {e.lower() for e in ergebnis}:
+            ergebnis.append(s)
+    return ergebnis
+
+
 def _sagt(muster: re.Pattern, text: str) -> bool:
     return any(not _VERNEINT.search(text[:m.start()]) for m in muster.finditer(text))
 
@@ -260,14 +301,15 @@ def _aus_text(profil: Profil, text: str) -> Profil:
     for muster, wert in _ERNAEHRUNG_IM_TEXT:
         if _sagt(muster, text):
             _setze(f"ernaehrung:{wert}", True, ausschluesse)
-    hinweise = [h for muster, h in _HINWEIS_IM_TEXT if _sagt(muster, text)]
+    gepruefte = [(muster, h) for muster, h in _HINWEIS_IM_TEXT if _sagt(muster, text)]
     for m in _WOHNORT.finditer(text):
-        hinweise.append(f"Wohnt in {m[1]}: Kurse und Erlebnisse nur in der Nähe")
-    for h in hinweise:  # der geprüfte Wortlaut ersetzt den der KI zum selben Thema
+        gepruefte.append((None, f"Wohnt in {m[1]}: Kurse und Erlebnisse nur in der Nähe"))
+    for muster, h in gepruefte:  # der geprüfte Wortlaut ersetzt den der KI zum selben Thema
         thema = h.split(":")[0].lower()
-        ausschluesse[:] = [s for s in ausschluesse if not (s.startswith(HINWEIS) and thema in s.lower())]
-    _ergaenze_hinweise(hinweise, ausschluesse)
-    return _profil(profil.zusammenfassung, {w.tag: w.gewicht for w in profil.wuensche}, ausschluesse,
+        ausschluesse[:] = [s for s in ausschluesse if not (s.startswith(HINWEIS) and (
+            thema in s.lower() or muster is not None and muster.search(s.removeprefix(HINWEIS))))]
+    _ergaenze_hinweise([h for _, h in gepruefte], ausschluesse)
+    return _profil(profil.zusammenfassung, {w.tag: w.gewicht for w in profil.wuensche}, _ohne_diagnose(ausschluesse),
                    profil.budget_max, profil.budget_min)
 
 
@@ -312,7 +354,7 @@ def bereinige_profil(roh: dict) -> Profil:
     _ergaenze_hinweise(roh.get("hinweise"), ausschluesse)
     _ergaenze_hinweise([_fan_hinweis(n).removeprefix(HINWEIS) for n in namen], ausschluesse)
     return _profil(
-        zusammenfassung.strip() if isinstance(zusammenfassung, str) else "",
+        ohne_heikle_saetze(zusammenfassung)[:MAX_ZUSAMMENFASSUNG] if isinstance(zusammenfassung, str) else "",
         wuensche,
         ausschluesse,
         positive_zahl(roh.get("budget_max")),
@@ -345,12 +387,13 @@ def wende_aenderung_an(profil: Profil, roh: dict) -> Profil:
     _ergaenze_hinweise(roh.get("neue_hinweise"), ausschluesse)
     _ergaenze_hinweise([_fan_hinweis(n).removeprefix(HINWEIS) for n in namen], ausschluesse)
 
-    budget = positive_zahl(roh["budget_max"]) if "budget_max" in roh else profil.budget_max
-    budget_min = positive_zahl(roh["budget_min"]) if "budget_min" in roh else profil.budget_min
+    budget = _geaendertes_budget(roh, "budget_max", profil.budget_max)
+    budget_min = _geaendertes_budget(roh, "budget_min", profil.budget_min)
     zusammenfassung = roh.get("zusammenfassung")
-    if not isinstance(zusammenfassung, str) or not zusammenfassung.strip():
-        zusammenfassung = profil.zusammenfassung
-    return _profil(zusammenfassung.strip(), wuensche, ausschluesse, budget, budget_min)
+    zusammenfassung = ohne_heikle_saetze(zusammenfassung) if isinstance(zusammenfassung, str) else ""
+    if not zusammenfassung:  # auch die alte filtern: Sie kann von vor REC-03 stammen
+        zusammenfassung = ohne_heikle_saetze(profil.zusammenfassung)
+    return _profil(zusammenfassung[:MAX_ZUSAMMENFASSUNG], wuensche, ausschluesse, budget, budget_min)
 
 
 async def profil_aus_gespraech(nachrichten: list[ChatNachricht]) -> Profil:
@@ -364,8 +407,19 @@ def _inhalt(profil: Profil) -> tuple:
             [a.schluessel for a in profil.ausschluesse], profil.budget_min, profil.budget_max)
 
 
+def _fuer_ki(profil: Profil) -> dict:
+    """Ohne Labels und ohne Leerzeichen im JSON: Die KI arbeitet mit den Schlüsseln, das spart Token."""
+    return {"zusammenfassung": profil.zusammenfassung,
+            "wuensche": [{"tag": w.tag, "gewicht": w.gewicht} for w in profil.wuensche],
+            "ausschluesse": [a.schluessel for a in profil.ausschluesse],
+            "budget_min": profil.budget_min, "budget_max": profil.budget_max}
+
+
 async def profil_aendern(profil: Profil, anweisung: str) -> Profil:
-    nutzer = json.dumps({"profil": profil.model_dump(), "anweisung": anweisung}, ensure_ascii=False)
+    nutzer = json.dumps({"profil": _fuer_ki(profil), "anweisung": anweisung}, ensure_ascii=False,
+                        separators=(",", ":"))
+    # Gegen das Profil nach leerer Antwort: Fällt dabei nur ein heikler Satz weg, ist das keine Änderung.
+    basis = _inhalt(wende_aenderung_an(profil, {}))
     roh = await frage_json(SYSTEM_AENDERN, nutzer, max_tokens=1200,
-                           brauchbar=lambda roh: _inhalt(wende_aenderung_an(profil, roh)) != _inhalt(profil))
+                           brauchbar=lambda roh: _inhalt(wende_aenderung_an(profil, roh)) != basis)
     return _aus_text(wende_aenderung_an(profil, roh), anweisung)

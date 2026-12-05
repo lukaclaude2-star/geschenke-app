@@ -125,11 +125,11 @@ public struct Karte: Codable, Equatable, Identifiable {
     public var istBeispielbild: Bool { beispielbild == true }
     public var istAnzeige: Bool { anzeige == true }
 
-    /// Nur Web-Links öffnen: Der Katalog kommt aus fremden Shop-Seiten, ein `javascript:`- oder
-    /// `tel:`-Link soll nie aus der App heraus ausgelöst werden.
+    /// Nur verschlüsselte Web-Links öffnen: Der Katalog kommt aus fremden Shop-Seiten, ein `javascript:`-,
+    /// `tel:`- oder unverschlüsselter `http:`-Link soll nie aus der App heraus ausgelöst werden.
     public var sichererLink: URL? {
-        guard let url = URL(string: link), let schema = url.scheme?.lowercased(),
-              schema == "https" || schema == "http", let host = url.host, !host.isEmpty else { return nil }
+        guard let url = URL(string: link), url.scheme?.lowercased() == "https",
+              let host = url.host, !host.isEmpty else { return nil }
         return url
     }
 
@@ -150,6 +150,12 @@ public struct Karte: Codable, Equatable, Identifiable {
     /// Versandkosten gehören direkt an den Preis (BGH, Froogle II). Ideenkarten haben keinen festen Preis.
     public var versandHinweis: String {
         preis != nil && !istIdee ? "zzgl. Versand" : ""
+    }
+
+    /// Vollständiger Preishinweis für die Detailansicht (§ 6 PAngV: MwSt. und Versand am Preis nennen).
+    /// Die engen Karten behalten das kurze `versandHinweis`.
+    public var preisHinweis: String {
+        versandHinweis.isEmpty ? "" : "inkl. MwSt., zzgl. Versand"
     }
 
     static func euro(_ wert: Double) -> String {
@@ -210,6 +216,26 @@ public struct SammelPerson: Encodable, Equatable {
         self.id = id
         self.profil = profil
         self.gesehen = gesehen
+    }
+}
+
+/// Der Server nimmt höchstens 1 MB je Anfrage an, sonst 413. 3.000 IDs zu höchstens 77 Byte
+/// sind rund 230 KB, also bleibt auch bei der Sammelsuche Platz für die Profile.
+public enum GesehenGrenze {
+    public static let maximum = 3_000
+
+    /// Kürzt die Gesehen-Listen (je Person, älteste zuerst) auf zusammen höchstens `maximum` IDs und
+    /// behält die neuesten. Jede Person bekommt den gleichen Anteil; was eine nicht braucht, teilen
+    /// sich die anderen.
+    public static func gekuerzt(_ listen: [[String]], maximum: Int = GesehenGrenze.maximum) -> [[String]] {
+        var anteile = Array(repeating: 0, count: listen.count)
+        var rest = maximum
+        let kuerzesteZuerst = listen.indices.sorted { listen[$0].count < listen[$1].count }
+        for (schon, i) in kuerzesteZuerst.enumerated() {
+            anteile[i] = min(listen[i].count, rest / (listen.count - schon))
+            rest -= anteile[i]
+        }
+        return listen.indices.map { Array(listen[$0].suffix(anteile[$0])) }
     }
 }
 

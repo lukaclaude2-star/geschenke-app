@@ -37,11 +37,6 @@ class Settings(BaseSettings):
     # nie im Repo. rechtliches/rechtliches.json enthält nur Platzhalter, damit das Repo öffentlich sein kann.
     impressum_json: str = ""
 
-    # Update per Fingertipp (SideStore-Quelle): beide Werte nur in Render, nie im Repo.
-    # Die .ipa liegen in einem eigenen privaten Repo: Sie enthalten den App-Token.
-    download_geheimnis: str = ""
-    github_token: str = ""
-    github_repo: str = "lukaclaude2-star/geschenke-releases"
     oeffentliche_url: str = "https://geschenke.onrender.com"
 
     # Drosselung der KI-Routen je Verbindung (app/drossel.py). Ein Gespräch braucht rund
@@ -50,6 +45,13 @@ class Settings(BaseSettings):
     # soll davon höchstens einen kleinen Teil verbrauchen können.
     drossel_pro_minute: int = 15
     drossel_pro_tag: int = 200
+    # Zusätzlich strenger für Chat und Profil, die bei jeder Anfrage die KI fragen. Ein gründliches
+    # Gespräch braucht bis zu 9 Chat-Anfragen und eine fürs Profil, mit ein paar Änderungen per Chat
+    # etwa 12; schneller als alle 6 Sekunden tippt niemand eine Antwort. 40 am Tag reichen für drei
+    # gründliche oder fünf normale Gespräche. Eine Profil-Anfrage kostet rund 3.500 Token: Das
+    # Gratis-Kontingent reicht für alle zusammen nur für wenige Dutzend Gespräche am Tag.
+    ki_drossel_pro_minute: int = 10
+    ki_drossel_pro_tag: int = 40
 
     # Ramsch-Filter, Stufe 1 und 2
     min_preis: float = 8.0

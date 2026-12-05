@@ -1,10 +1,15 @@
 import json
 from pathlib import Path
 
+import pytest
+
 from app.katalog.regeln import pruefe_regeln
 from app.modelle import QuellProdukt
 
 QUELLEN = Path(__file__).resolve().parent.parent / "katalog" / "quellen"
+
+# Die Rohdaten liegen seit 05.12.2026 nicht mehr im Repo (GEH-03), nur lokal. In der CI fehlen sie.
+pytestmark = pytest.mark.skipif(not any(QUELLEN.glob("*.json")), reason="katalog/quellen fehlt (nur lokal)")
 
 
 def lade() -> list[QuellProdukt]:

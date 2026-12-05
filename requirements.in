@@ -1,0 +1,9 @@
+# Direkte Abhängigkeiten. requirements.txt wird daraus erzeugt:
+# uv pip compile requirements.in --universal --python-version 3.12 -o requirements.txt
+fastapi==0.141.1
+uvicorn[standard]==0.54.0
+httpx==0.28.1
+pydantic-settings==2.15.0
+# App Attest (Token-Schutz)
+cryptography==50.0.2
+cbor2==6.3.0

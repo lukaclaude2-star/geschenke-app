@@ -14,6 +14,8 @@ extension APIFehler {
         case .nichtErreichbar: return "Der Server ist gerade nicht erreichbar. Prüf dein Internet und versuch es nochmal."
         case .kiUeberlastet: return "Die KI ist gerade ausgelastet. Versuch es gleich nochmal."
         case .server(401): return "Die App kann sich gerade nicht beim Server anmelden. Lade die neueste Version aus dem App Store."
+        case .server(413): return "Die Anfrage ist zu groß für den Server. Wähl bei der Suche für mehrere Personen weniger aus und versuch es nochmal."
+        case .server(409): return "Mehr als 30 Dinge, die nie vorkommen sollen, kann ich mir für eine Person nicht merken. Fass Ähnliches zusammen, zum Beispiel „keine Süßigkeiten“ statt einzelner Sorten."
         case .server(429): return "Gerade kommen sehr viele Anfragen. Warte eine Minute und versuch es dann nochmal."
         case .server(let status): return "Beim Server ist etwas schiefgelaufen. Versuch es in einer Minute nochmal."
         case .unlesbar: return "Die Antwort kam nicht richtig an. Versuch es nochmal."

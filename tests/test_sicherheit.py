@@ -55,9 +55,14 @@ def test_zu_viele_ausschluesse_abgelehnt():
     assert len(Profil(zusammenfassung="x", wuensche=[], ausschluesse=viele[:30]).ausschluesse) == 30
 
 
+def test_zu_langes_wort_wird_auf_den_anfang_gekuerzt():
+    # Die Wortsuche trifft jeden Text mit dem ganzen Wort auch mit seinem Anfang: Es fällt nichts weg.
+    assert Ausschluss(schluessel="wort:" + "a" * 300, label="x").schluessel == "wort:" + "a" * 40
+
+
 def test_zu_langer_ausschluss_abgelehnt():
     with pytest.raises(ValidationError):
-        Ausschluss(schluessel="wort:" + "a" * 300, label="x")
+        Ausschluss(schluessel="hinweis:" + "a" * 300, label="x")
 
 
 def test_wuensche_behalten_die_staerksten():

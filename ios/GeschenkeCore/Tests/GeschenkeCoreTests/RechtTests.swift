@@ -106,7 +106,8 @@ final class RechtTests: XCTestCase {
 
     func testSichererLink() {
         XCTAssertEqual(karte(link: "https://x.de/p?a=1").sichererLink?.absoluteString, "https://x.de/p?a=1")
-        XCTAssertNotNil(karte(link: "http://x.de/p").sichererLink)
+        XCTAssertNotNil(karte(link: "HTTPS://x.de/p").sichererLink)
+        XCTAssertNil(karte(link: "http://x.de/p").sichererLink)
         XCTAssertNil(karte(link: "javascript:alert(1)").sichererLink)
         XCTAssertNil(karte(link: "tel:123").sichererLink)
         XCTAssertNil(karte(link: "").sichererLink)

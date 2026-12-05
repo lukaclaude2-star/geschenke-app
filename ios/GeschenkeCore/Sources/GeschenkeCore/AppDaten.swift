@@ -21,7 +21,7 @@ public struct AppDaten: Codable, Equatable {
     public var kiEinwilligung: Int = 0
 
     /// Ändert sich, was an wen geht, steigt die Version und die App fragt erneut.
-    public static let kiEinwilligungVersion = 1
+    public static let kiEinwilligungVersion = 2
 
     public var hatKiEinwilligung: Bool { kiEinwilligung == Self.kiEinwilligungVersion }
 

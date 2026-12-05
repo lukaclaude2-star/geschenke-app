@@ -63,3 +63,34 @@ def test_buchstabe_am_wortende_ist_keine_groesse():
     assert varianten_schluessel(gut(titel="Tasche Paris")) is None
     assert varianten_schluessel(gut(titel="Schal Uni")) is None
     assert varianten_schluessel(gut(titel="Hoodie XL")) == "Shop|hoodie"
+
+
+def test_fuer_alle_gesperrtes_fliegt_schon_beim_bau_raus():
+    """IOS-07: dieselbe Sperre wie im Ranking, sonst blieben solche Einträge im Katalog."""
+    assert pruefe_regeln(gut(titel="Satisfyer Pro 2 Auflegevibrator", kategorie="Wellness"))
+    assert pruefe_regeln(gut(titel="Humidor aus Zedernholz", kategorie="Wohnen"))
+    assert pruefe_regeln(gut(titel="Geschenkbox", kategorie="Lifestyle > CBD-Öle"))
+    assert pruefe_regeln(gut(titel="Zigarettenanzünder-Ladegerät", kategorie="Auto")) is None
+    assert pruefe_regeln(gut(titel="Lederhandschuhe tabakbraun", kategorie="Mode")) is None
+
+
+def test_vibrator_auch_im_zusammengesetzten_wort():
+    """Ohne Marke: „Satisfyer … Auflegevibrator“ fiel nur wegen der Marke raus."""
+    for titel in ("Auflegevibrator mit 10 Stufen", "Paarvibrator Lila", "Minivibrator", "Zwei Mini-Vibratoren"):
+        assert pruefe_regeln(gut(titel=titel, kategorie="Wellness")), titel
+    assert pruefe_regeln(gut(titel="Rodillo vibratorio en tándem", kategorie="Spielzeug")) is None
+
+
+def test_dessous_fuer_alle_gesperrt():
+    """Luka 03.12.2026: Dessous sperren, der Altersfragebogen sagt „erotische Anspielungen: nie“."""
+    for titel, kategorie in (("String Melda - Schwarz", "Hunkemöller > Home / Slips / Alle Slips"),
+                             ("Pyjama Shorts Cotton Stripe", "Hunkemöller > Home / Nachtwäsche / Alle Nachtwäsche"),
+                             ("Korsett Chalice", "Hunkemöller > Home / Neuheiten / Korsett Chalice"),
+                             ("Red Boudoir Negligee", "Bekleidung"),
+                             ("Spitzentop", "Damen > Lingerie")):
+        assert pruefe_regeln(gut(titel=titel, kategorie=kategorie)), titel
+    for titel, kategorie in (("Bikini-Top Scallop", "Hunkemöller > Home / Bademode / Alle Bademode"),
+                             ("Strandtasche Goldie", "Hunkemöller > Home / Accessoires / Alle Accessoires"),
+                             ("Sport-BH Fastim", "Sport > Damen"),
+                             ("Herren Retroshorts 3er-Pack", "Mey > Herren > Wäsche")):
+        assert pruefe_regeln(gut(titel=titel, kategorie=kategorie)) is None, titel

@@ -22,5 +22,6 @@ def auth():
 def drossel_frisch():
     """Jeder Test beginnt mit leeren Zählern, sonst sperrt die Drossel spätere Tests."""
     from app import main
-    main.DROSSEL.zuruecksetzen()
+    for drossel in (main.DROSSEL, main.KI_DROSSEL, main.FEHLVERSUCHE):
+        drossel.zuruecksetzen()
     yield

@@ -5,7 +5,15 @@ import pytest
 import respx
 
 from app.config import settings
-from app.ki import GROQ_URL, KiUeberlastet, frage_json
+from app.ki import GROQ_URL, KiUeberlastet, frage_json, zuruecksetzen
+
+
+@pytest.fixture(autouse=True)
+def kontingent_frisch():
+    """Ein 429 sperrt das Modell eine Weile – das darf nicht in den nächsten Test durchschlagen."""
+    zuruecksetzen()
+    yield
+    zuruecksetzen()
 
 
 def antwort(inhalt: str) -> httpx.Response:

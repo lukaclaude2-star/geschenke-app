@@ -68,11 +68,97 @@ def test_cf_ip_vor_proxy_ip():
     assert schluessel_fuer(anfrage("10.0.0.1", cf_connecting_ip="203.0.113.5")) == a
 
 
-def test_true_client_ip_und_direkt():
-    a = schluessel_fuer(anfrage("10.0.0.1", true_client_ip="203.0.113.5"))
-    b = schluessel_fuer(anfrage("10.0.0.2"))
-    c = schluessel_fuer(anfrage("10.0.0.3"))
-    assert len({a, b, c}) == 3
+def test_true_client_ip_wird_ignoriert():
+    # Ohne Enterprise-Tarif reicht Cloudflare den Wert des Clients durch: frei wählbar.
+    direkt = schluessel_fuer(anfrage("10.0.0.1"))
+    assert schluessel_fuer(anfrage("10.0.0.1", true_client_ip="203.0.113.5")) == direkt
+    assert schluessel_fuer(anfrage("10.0.0.1", true_client_ip="198.51.100.7")) == direkt
+    assert schluessel_fuer(anfrage("10.0.0.2")) != direkt
+
+
+def test_gesperrt_zaehlt_nicht():
+    uhr = Uhr()
+    d = Drossel(pro_minute=2, pro_tag=100, uhr=uhr)
+    assert not d.gesperrt("a")
+    assert "a" not in d._eintraege
+    d.erlaubt("a")
+    assert not d.gesperrt("a") and not d.gesperrt("a")
+    assert d.erlaubt("a")
+    assert d.gesperrt("a")
+    uhr.jetzt += 60
+    assert not d.gesperrt("a")
+
+
+def test_gesperrt_passt_zu_erlaubt_auch_ohne_eintrag():
+    # Die Vorprüfung fragt erst gesperrt() und zählt dann; beide müssen dasselbe sagen.
+    d = Drossel(pro_minute=0, pro_tag=100, uhr=Uhr())
+    assert d.gesperrt("neu") and not d.erlaubt("neu")
+
+
+def test_gesperrt_bis_zum_naechsten_tag():
+    uhr = Uhr()
+    d = Drossel(pro_minute=10, pro_tag=3, uhr=uhr)
+    assert d.erlaubt("a", kosten=3)
+    uhr.jetzt += 60
+    assert d.gesperrt("a")
+    uhr.jetzt += 86400
+    assert not d.gesperrt("a")
+
+
+def test_ipv6_zaehlt_je_64er_netz():
+    # Jeder IPv6-Anschluss hat mindestens ein /64: Sonst hätte jede Anfrage einen frischen Zähler.
+    a = schluessel_fuer(anfrage(cf_connecting_ip="2001:db8:1:2::5"))
+    assert schluessel_fuer(anfrage(cf_connecting_ip="2001:db8:1:2:ffff:abcd::1")) == a
+    assert schluessel_fuer(anfrage(cf_connecting_ip="2001:db8:1:3::5")) != a
+
+
+def test_ipv4_bleibt_einzeln():
+    a = schluessel_fuer(anfrage(cf_connecting_ip="203.0.113.5"))
+    assert schluessel_fuer(anfrage(cf_connecting_ip="203.0.113.6")) != a
+    assert schluessel_fuer(anfrage(cf_connecting_ip="::ffff:203.0.113.5")) == a
+
+
+def test_unlesbare_adresse_zaehlt_roh():
+    assert schluessel_fuer(anfrage("unbekannt")) != schluessel_fuer(anfrage("anders"))
+    assert schluessel_fuer(anfrage("unbekannt")) == schluessel_fuer(anfrage("unbekannt"))
+
+
+def test_ueberlauf_behaelt_sperren():
+    # Wer massenhaft neue Schlüssel erzeugt, darf damit nicht die Sperren anderer aufheben.
+    d = Drossel(pro_minute=2, pro_tag=100, max_schluessel=10, uhr=Uhr())
+    assert d.erlaubt("opfer", kosten=2)
+    for i in range(30):
+        d.erlaubt(f"k{i}")
+    assert d.gesperrt("opfer") and not d.erlaubt("opfer")
+    assert len(d._eintraege) <= 10
+
+
+def test_ueberlauf_nur_mit_gesperrten_loescht_die_aeltesten():
+    d = Drossel(pro_minute=1, pro_tag=100, max_schluessel=10, uhr=Uhr())
+    for i in range(30):
+        assert d.erlaubt(f"k{i}")
+    assert len(d._eintraege) <= 10
+    assert "k0" not in d._eintraege
+    assert d.gesperrt("k29")
+
+
+def test_aufraeumen_entfernt_den_vortag():
+    uhr = Uhr(86400 * 100)
+    d = Drossel(pro_minute=5, pro_tag=100, uhr=uhr)
+    d.erlaubt("a")
+    uhr.jetzt = 86400 * 101
+    d.aufraeumen()
+    assert not d._eintraege
+
+
+def test_gesperrt_raeumt_auch_auf():
+    # Manche Drosseln zählen selten (Fehlversuche nur bei falschem Token), fragen aber oft.
+    uhr = Uhr(86400 * 100)
+    d = Drossel(pro_minute=5, pro_tag=100, uhr=uhr)
+    d.erlaubt("a")
+    uhr.jetzt = 86400 * 103
+    assert not d.gesperrt("b")
+    assert "a" not in d._eintraege
 
 
 def test_kein_klartext_ip():

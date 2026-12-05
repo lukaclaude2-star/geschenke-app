@@ -1,5 +1,5 @@
 {
-  "stand": "01.12.2026",
+  "stand": "02.12.2026",
   "angaben": {
     "name": "[Vor- und Nachname]",
     "strasse": "[Straße und Hausnummer]",
@@ -65,7 +65,7 @@
         {
           "ueberschrift": "Was nur auf deinem iPhone liegt",
           "absaetze": [
-            "Gespeicherte Personen (Name oder Spitzname, Wünsche, Ausschlüsse, Budget, freiwillig der Geburtstag), die Merkliste, was die App beim Wischen gelernt hat, schon gesehene Vorschläge, deine Einstellungen und ob du der Übertragung an die KI zugestimmt hast.",
+            "Gespeicherte Personen (Name oder Spitzname, kurze Zusammenfassung, Wünsche, Ausschlüsse und Hinweise, Budget, freiwillig der Geburtstag), die Merkliste, was die App beim Wischen gelernt hat, schon gesehene Vorschläge, deine Einstellungen und ob du der Übertragung an die KI zugestimmt hast.",
             "Diese Daten liegen im Speicher der App. Wir haben darauf keinen Zugriff. Nutzt du iCloud- oder Computer-Backups deines iPhones, sind sie dort mitgesichert.",
             "Löschen kannst du alles unter Einstellungen → Alle Daten löschen, einzelne Personen und Merkliste-Einträge direkt in der App, oder indem du die App löschst."
           ]
@@ -78,7 +78,23 @@
             "- Für Vorschläge: die Beschreibung der Person, also Zusammenfassung, Wünsche (mit dem, was die App beim Wischen gelernt hat), Ausschlüsse und Budget, dazu die Liste schon gesehener Vorschläge.",
             "Nicht übertragen werden: der Name, unter dem du eine Person speicherst, der Geburtstag, die Merkliste und jede Geräte- oder Werbekennung.",
             "Der Server verarbeitet die Anfrage im Arbeitsspeicher und verwirft sie danach. Es gibt keine Datenbank mit Gesprächen oder Profilen.",
-            "Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO: Du möchtest Geschenkvorschläge, und dafür ist die Verarbeitung nötig."
+            "Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO: Du möchtest Geschenkvorschläge, und dafür ist die Verarbeitung nötig. Für Angaben über die beschenkte Person gilt der nächste Abschnitt."
+          ]
+        },
+        {
+          "ueberschrift": "Angaben über die beschenkte Person",
+          "absaetze": [
+            "Im Gespräch erzählst du von einer anderen Person: etwa Alter, Beziehung zu dir, Hobbys, Abneigungen und Lebenslage. Das sind Daten dieser Person. Erwähnst du Allergien, Krankheiten, eine Behinderung, Essen aus religiösen Gründen oder einen Trauerfall, können es besonders geschützte Daten sein (Art. 9 DSGVO).",
+            "- Wofür: nur, damit die App passende Geschenke findet und Unpassendes nie zeigt. Wir nutzen die Angaben für nichts anderes.",
+            "- Wohin: Gesprächstext und Beschreibung gehen über unseren Server an den KI-Dienst Groq in den USA (siehe unten). Unser Server speichert sie nicht.",
+            "- Was auf deinem iPhone bleibt: Speicherst du die Person, legt die App eine kurze Zusammenfassung (zum Beispiel Alter und Beziehung zu dir), Wünsche, Ausschlüsse und kurze Hinweise ab. Du siehst sie bei der Person, kannst sie per Chat ändern oder die Person löschen. Das Gespräch selbst speichert die App nicht.",
+            "Besonders geschützte Angaben brauchen wir nicht. Bitte lass sie weg und nenn nur, was fürs Geschenk folgt: Statt „hat Zöliakie“ genügt „nichts mit Gluten“. Außerdem gilt:",
+            "- Die KI fragt im Gespräch nie nach Krankheiten, Diagnosen, Behinderungen, Religion oder Glauben.",
+            "- Die App ist darauf ausgelegt, keine Diagnosen im Profil zu speichern, sondern nur ihre Folge fürs Geschenk: Aus „hat Diabetes“ wird „kein Zucker“, aus „hat Arthrose“ wird „Hände eingeschränkt: nichts Fummeliges“. Dazu ist die KI angewiesen, und steht trotzdem eine bekannte Diagnose vor einem Hinweis („Diabetes: kein Zucker“), streicht die App sie. Eine KI kann sich aber irren. Was gespeichert ist, siehst du bei der Person.",
+            "- Solche Folgen und Ausschlüsse wie „nichts mit Nüssen“ oder „kein Schwein und Alkohol“ können trotzdem etwas über Gesundheit oder Glauben verraten. Sie bleiben, weil die App sonst Unpassendes zeigen könnte.",
+            "- Schreibst du trotzdem eine Diagnose oder den Glauben einer Person ins Gespräch, geht dieser Text nur zur Verarbeitung über unseren Server an Groq. Unser Server speichert ihn nicht, Groq kann ihn bis zu 30 Tage protokollieren (siehe unten).",
+            "Rechtsgrundlage für Angaben über die beschenkte Person ist Art. 6 Abs. 1 lit. f DSGVO. Dein und unser berechtigtes Interesse sind passende Vorschläge. Die Person schützen wir, indem der Name, unter dem du sie speicherst, auf deinem iPhone bleibt, unser Server nichts speichert und nur die Beschreibung weitergeht. Selbst informieren können wir sie nicht, weil wir nicht wissen, wer sie ist (Art. 14 Abs. 5 lit. b DSGVO).",
+            "Bitte gib nur ein, was für das Geschenk wirklich nötig ist. Im Gespräch fragt die App nicht nach dem Namen der Person, schreib ihn bitte auch nicht hinein. Ein Spitzname wie „Oma“ reicht."
           ]
         },
         {
@@ -93,8 +109,9 @@
         {
           "ueberschrift": "Hosting bei Render",
           "absaetze": [
-            "Der Server läuft bei Render Services, Inc., USA, in einem Rechenzentrum in Frankfurt am Main ([Datenschutz bei Render](https://render.com/privacy)). Render verarbeitet dabei die Daten, die für die Verbindung nötig sind, vor allem deine IP-Adresse, und führt kurzzeitig technische Protokolle.",
-            "Render ist nach dem EU-US Data Privacy Framework zertifiziert (Angemessenheitsbeschluss, Art. 45 DSGVO) und arbeitet als Auftragsverarbeiter. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO: Ohne diese Daten kann der Server nicht antworten."
+            "Der Server läuft bei Render Services, Inc., USA, in einem Rechenzentrum in Frankfurt am Main ([Datenschutz bei Render](https://render.com/privacy)). Render verarbeitet dabei die Daten, die für die Verbindung nötig sind, vor allem deine IP-Adresse, und führt technische Protokolle unseres Servers (etwa Zeitpunkt, aufgerufene Seite, Statuscode und Fehlermeldungen, ohne Gesprächsinhalte). Im kostenlosen Tarif bewahrt Render diese Protokolle nach eigenen Angaben 7 Tage auf ([Render-Dokumentation](https://render.com/docs/logging)).",
+            "Render ist nach dem EU-US Data Privacy Framework zertifiziert (Angemessenheitsbeschluss, Art. 45 DSGVO) und arbeitet als Auftragsverarbeiter. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO: Ohne diese Daten kann der Server nicht antworten.",
+            "Vor dem Server liegt das Netz von Cloudflare, Inc., USA, das Render als Unterauftragsverarbeiter einsetzt, vor allem zum Schutz vor Überlastungsangriffen ([Unterauftragsverarbeiter von Render](https://render.com/trust), [Datenschutz bei Cloudflare](https://www.cloudflare.com/privacypolicy/)). Jede Anfrage der App läuft darüber. Cloudflare sieht dabei deine IP-Adresse und technische Verbindungsdaten, technisch läuft auch der Inhalt der Anfragen hindurch. Cloudflare ist nach dem EU-US Data Privacy Framework zertifiziert. Rechtsgrundlage ist ebenfalls Art. 6 Abs. 1 lit. f DSGVO."
           ]
         },
         {
@@ -108,7 +125,8 @@
         {
           "ueberschrift": "Produktfotos und Shops",
           "absaetze": [
-            "Produktfotos lädt die App direkt vom Server des jeweiligen Shops. Wie bei jeder Webseite erhält der Shop dabei deine IP-Adresse und technische Angaben wie die iOS-Version. Wir binden die Fotos so ein, statt sie zu kopieren, weil die Rechte an den Fotos bei den Shops liegen. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO.",
+            "Produktfotos lädt die App direkt von den Servern der Shops und ihrer Bild-Dienste, derzeit über 200 verschiedene. Darunter sind Content-Delivery-Netze, von denen einige in den USA sitzen. Wie bei jeder Webseite erhält der jeweilige Server dabei deine IP-Adresse und technische Angaben wie die iOS-Version. Wir binden die Fotos so ein, statt sie zu kopieren, weil die Rechte an den Fotos bei den Shops liegen. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO.",
+            "Welche Server das sind, bestimmt der Shop, nicht wir. Steht ein Server außerhalb der EU, etwa in den USA, gelangt deine IP-Adresse dorthin. Ist der Anbieter nicht nach dem EU-US Data Privacy Framework zertifiziert, gilt dort nicht dasselbe Schutzniveau wie in der EU, zum Beispiel beim Zugriff von Behörden.",
             "Beispielfotos auf Ideenkarten (von Pixabay) liegen auf unserem Server.",
             "Tippst du auf „Im Shop öffnen“, öffnet sich die Seite des Shops im Browser. Ab dann gilt die Datenschutzerklärung des Shops. Bei Partnerlinks setzt das Partnernetzwerk (zum Beispiel Awin oder Amazon) dort meist ein Cookie, damit der Shop die Provision zuordnen kann. Das passiert im Browser, nicht in der App."
           ]
@@ -125,7 +143,16 @@
           "ueberschrift": "Zustimmung in der App",
           "absaetze": [
             "Bevor die App zum ersten Mal Gesprächstext oder die Beschreibung einer Person an den Server und die KI schickt, erklärt sie, welche Daten wohin gehen, und fragt nach deinem Einverständnis. Ohne Zustimmung funktionieren Gespräch und Vorschläge nicht, alles andere schon.",
+            "Diese Zustimmung verlangt Apple vor der Weitergabe an einen KI-Dienst. Sie ist keine Einwilligung nach Art. 6 Abs. 1 lit. a DSGVO, sondern ein Hinweis, den du bestätigst. Die Rechtsgrundlage bleibt Art. 6 Abs. 1 lit. b DSGVO, für Angaben über die beschenkte Person Art. 6 Abs. 1 lit. f DSGVO (siehe oben).",
             "Du kannst die Zustimmung jederzeit unter Einstellungen → Datenschutz und Rechtliches widerrufen. Danach schickt die App keine Gespräche und keine Beschreibungen mehr an den Server und die KI, bis du erneut zustimmst. Die Statusabfrage beim Start und die Fotos auf der Merkliste lädt sie weiterhin (siehe oben)."
+          ]
+        },
+        {
+          "ueberschrift": "Kontakt per E-Mail",
+          "absaetze": [
+            "Schreibst du uns eine E-Mail, erhalten wir deine E-Mail-Adresse, den Inhalt und die technischen Angaben der Mail, etwa den Zeitpunkt. Wir nutzen sie nur, um dir zu antworten.",
+            "Die Mails liegen bei unserem E-Mail-Anbieter in Deutschland. Wir löschen sie, sobald deine Anfrage erledigt ist, außer wir müssen sie aus gesetzlichen Gründen länger aufbewahren.",
+            "Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO, unser Interesse, deine Frage zu beantworten. Geht es um die Nutzung der App, auch Art. 6 Abs. 1 lit. b DSGVO."
           ]
         },
         {
@@ -134,14 +161,16 @@
             "- Unser Server: keine dauerhafte Speicherung von Gesprächen oder Profilen.",
             "- Zähler gegen Missbrauch: höchstens ein Tag, nur im Arbeitsspeicher.",
             "- Groq: siehe oben, höchstens 30 Tage.",
-            "- Render: technische Protokolle für kurze Zeit nach den Regeln von Render.",
+            "- Render: technische Protokolle 7 Tage (kostenloser Tarif, siehe oben).",
+            "- Cloudflare: nur so lange, wie Weiterleitung und Schutz vor Angriffen es erfordern, nach den Regeln von Render und Cloudflare.",
+            "- E-Mails an uns: bis deine Anfrage erledigt ist, außer eine gesetzliche Pflicht verlangt mehr.",
             "- Auf deinem iPhone: bis du die Daten oder die App löschst."
           ]
         },
         {
           "ueberschrift": "Deine Rechte",
           "absaetze": [
-            "Du hast das Recht auf Auskunft (Art. 15 DSGVO), Berichtigung (Art. 16), Löschung (Art. 17), Einschränkung der Verarbeitung (Art. 18), Datenübertragbarkeit (Art. 20) und Widerspruch gegen Verarbeitungen auf Grundlage von Art. 6 Abs. 1 lit. f (Art. 21). Eine erteilte Zustimmung kannst du jederzeit widerrufen.",
+            "Du hast das Recht auf Auskunft (Art. 15 DSGVO), Berichtigung (Art. 16), Löschung (Art. 17), Einschränkung der Verarbeitung (Art. 18), Datenübertragbarkeit (Art. 20) und Widerspruch gegen Verarbeitungen auf Grundlage von Art. 6 Abs. 1 lit. f (Art. 21). Die Zustimmung in der App kannst du jederzeit in den Einstellungen widerrufen (siehe oben).",
             "Weil unser Server nichts dauerhaft speichert, können wir dir einzelne Anfragen in der Regel nicht zuordnen (Art. 11 DSGVO). Deine gespeicherten Daten siehst und löschst du direkt in der App.",
             "Schreib uns bei allen Fragen an [{{email}}](mailto:{{email}}).",
             "Außerdem hast du das Recht auf Beschwerde bei einer Datenschutz-Aufsichtsbehörde (Art. 77 DSGVO), zum Beispiel bei der Landesbeauftragten für Datenschutz und Informationsfreiheit Nordrhein-Westfalen ([www.ldi.nrw.de](https://www.ldi.nrw.de))."
@@ -195,7 +224,8 @@
         {
           "ueberschrift": "Preise",
           "absaetze": [
-            "Preise stammen aus den Shops und werden regelmäßig aktualisiert. Sie enthalten die MwSt., Versandkosten kommen gegebenenfalls dazu. Seit dem letzten Abruf kann sich ein Preis geändert haben. Es gilt immer der Preis im Shop."
+            "Preise stammen aus den Shops und können veraltet sein. Sie enthalten die MwSt., Versandkosten kommen gegebenenfalls dazu. Es gilt immer der Preis im Shop.",
+            "Ob ein Produkt noch lieferbar ist, prüft die App nicht. Das siehst du erst im Shop."
           ]
         },
         {

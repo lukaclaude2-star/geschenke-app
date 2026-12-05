@@ -4,6 +4,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
+from app.vokabular import ist_gueltiger_ausschluss, ohne_heikle_saetze
+
 # Grenzen gegen Missbrauch (Plan 2026-11-05). Zu lange Texte und Listen werden gekürzt statt
 # abgelehnt: Ein eingefügter Roman oder ein über Monate gewachsenes Profil soll die App nicht
 # kaputtmachen, nur die KI nicht mit beliebig viel Text füttern.
@@ -16,6 +18,15 @@ MAX_WUENSCHE = 100
 # Ausschlüsse werden bei jedem Produkt per Regex geprüft. Gekürzt wird hier nie, sonst würde ein
 # Ausschluss stillschweigend ignoriert (Grundbaustein 3); mehr als das lehnt der Server ab.
 MAX_AUSSCHLUESSE = 30
+# Ein Wort-Ausschluss trifft jeden Text, der das Wort enthält: Auf seinen Anfang gekürzt schließt
+# er mehr aus, nie weniger. So ein langes echtes Wort gibt es nicht.
+MAX_WORT = 40
+# Die App klemmt Gewichte auf 0–2 und schickt Budgets von 5–500 €.
+MAX_GEWICHT = 5
+MAX_BUDGET = 100_000
+MAX_FRAGE = 300
+# Ideenkarten-Titel schreibt die KI; der längste Katalogtitel hat 255 Zeichen.
+MAX_KARTENTITEL = 300
 
 
 def gekuerzt(wert, laenge: int = MAX_TEXT):
@@ -24,6 +35,12 @@ def gekuerzt(wert, laenge: int = MAX_TEXT):
 
 def kurz(wert):
     return gekuerzt(wert, MAX_KURZ)
+
+
+def zusammenfassung_ohne_heikles(wert):
+    """REC-03 an einer Stelle: Die Zusammenfassung geht an die KI (Ändern, Gegencheck, Ideen), auch wenn
+    sie vom Handy kommt und von vor dem Filter stammt. Erst filtern, dann kürzen."""
+    return gekuerzt(ohne_heikle_saetze(wert)) if isinstance(wert, str) else wert
 
 
 def letzte_gesehen(wert):
@@ -103,7 +120,7 @@ class KatalogProdukt(QuellProdukt):
 class Wunsch(BaseModel):
     tag: str
     label: str
-    gewicht: float
+    gewicht: float = Field(ge=0, le=MAX_GEWICHT, allow_inf_nan=False)
 
     _kuerzen = field_validator("tag", "label", mode="before")(kurz)
 
@@ -114,15 +131,26 @@ class Ausschluss(BaseModel):
 
     _label_kuerzen = field_validator("label", mode="before")(kurz)
 
+    @field_validator("schluessel", mode="before")
+    @classmethod
+    def _nur_bekannte(cls, wert):
+        # Einen unbekannten Schlüssel prüft das Ranking nicht: Er schlösse nichts aus und kostete mit
+        # beliebigem Text nur Rechenzeit.
+        if isinstance(wert, str) and wert.startswith("wort:"):
+            wert = wert[:len("wort:") + MAX_WORT]
+        if isinstance(wert, str) and not ist_gueltiger_ausschluss(wert):
+            raise ValueError("unbekannter Ausschluss")
+        return wert
+
 
 class Profil(BaseModel):
     zusammenfassung: str
     wuensche: list[Wunsch]
     ausschluesse: list[Ausschluss] = Field(max_length=MAX_AUSSCHLUESSE)
-    budget_min: float | None = None
-    budget_max: float | None = None
+    budget_min: float | None = Field(default=None, ge=0, le=MAX_BUDGET, allow_inf_nan=False)
+    budget_max: float | None = Field(default=None, ge=0, le=MAX_BUDGET, allow_inf_nan=False)
 
-    _zusammenfassung_kuerzen = field_validator("zusammenfassung", mode="before")(gekuerzt)
+    _zusammenfassung_filtern = field_validator("zusammenfassung", mode="before")(zusammenfassung_ohne_heikles)
     _wuensche_begrenzen = field_validator("wuensche", mode="before")(staerkste_wuensche)
     _doppelte_weg = field_validator("ausschluesse", mode="before")(ohne_doppelte)
 
@@ -146,6 +174,8 @@ class Karte(BaseModel):
     # Kurzbeschreibung aus dem Shop-Feed für die Detailansicht (Ideenkarten haben keine).
     beschreibung: str | None = None
 
+    _titel_kuerzen = field_validator("titel", mode="before")(lambda wert: gekuerzt(wert, MAX_KARTENTITEL))
+
 
 class ChatNachricht(BaseModel):
     rolle: Literal["app", "nutzer"]
@@ -163,6 +193,10 @@ class ChatAntwort(BaseModel):
     fertig: bool
     frage: str | None = None
     platzhalter: str | None = None
+
+    # Beide Texte schreibt meist die KI; ein ausuferndes Modell soll keine Romane in die App schicken.
+    _frage_kuerzen = field_validator("frage", mode="before")(lambda wert: gekuerzt(wert, MAX_FRAGE))
+    _platzhalter_kuerzen = field_validator("platzhalter", mode="before")(kurz)
 
 
 class KartenAnfrage(BaseModel):

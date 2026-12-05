@@ -4,6 +4,8 @@ Nur was hier steht, darf in Katalog und Profil landen. So passen Produkt-Schlagw
 und Gesprächs-Schlagwörter garantiert zusammen.
 """
 
+import re
+
 # Version des Vokabulars: steckt im Inhalts-Hash, damit der Katalog nach einer Änderung
 # einmal komplett neu verschlagwortet wird.
 VOKABULAR_VERSION = 4
@@ -403,11 +405,42 @@ ZIELGRUPPEN: dict[str, str] = {
 }
 ERNAEHRUNG: dict[str, str] = {
     "vegan": "Nicht-Veganes", "vegetarisch": "Fleisch & Fisch", "glutenfrei": "Gluten",
-    "halal": "Schwein & Alkohol (halal)",
+    "halal": "Schwein & Alkohol",
 }
 KLINGEN_TAGS = frozenset({"kochmesser", "taschenmesser", "jagd"})
 ALKOHOL_TAGS = frozenset({"wein", "bier", "whisky", "gin", "rum", "sekt", "likoer", "craft_beer", "aperitif",
                           "cocktails"})
+# Nie zeigen, egal für wen (App-Store-Regeln): Sexspielzeug, Erotik, Dessous, Tabak, Cannabis, Dampfer.
+# Regex für Titel + Kategorie in Kleinbuchstaben; die Ausnahmen halten „Zigarettenanzünder“
+# und die Farbe „tabakbraun“ drin. Als Text, damit auch der Katalogbau ihn nutzen kann.
+# Dessous (Luka 03.12.2026, Altersfragebogen „erotische Anspielungen: nie“): bei Hunkemöller alles außer
+# Bademode und Accessoires, sonst nur eindeutige Wörter. Normale Unterwäsche und Sport-BHs bleiben.
+GESPERRT_MUSTER = (
+    r"vibrator(?:en)?\b|\bdildo|\bg-(?:spot|punkt)|sex[ -]?(?:toy|spielzeug)|satisfyer|womanizer|liebeskugel"
+    r"|penisring|\bbutt[ -]?plug|analplug|masturbat|gleitgel|\bkondom|\berotik|\berotisch|\bporno|kamasutra"
+    r"|\bfetisch|bondage"
+    r"|hunkemöller > home / (?!bademode|accessoires)|\bdessous|lingerie|negligee|negligé|babydoll|reizwäsche|strapse"
+    r"|tabak(?!braun|farb)|zigarre|zigarill|zigarett(?!enanzünder)|\bcigar(?! ?box)|humidor|shisha|wasserpfeife"
+    r"|e-zigarette|\bvapes?\b|vaporizer|\bsnus\b"
+    r"|cannabis|marihuana|marijuana|\bcbd\b|\bthc\b|\bkiffen"
+)
+# REC-03, falls die KI die Regel dazu überliest: Diagnose oder Religion gehört nicht ins Profil.
+# krank(e|en|er|es) nur als Wortende, damit Krankenschwester und Krankenpfleger bleiben (Beruf fürs Geschenk);
+# kein \bms\b, das trifft „Ms.“ und Abkürzungen.
+HEIKEL = re.compile(
+    r"allergi|diabet|zöliakie|laktose|krebs|tumor|demenz|alzheimer|depress|epilep|arthros|arthritis|rheuma"
+    r"|parkinson|sklerose|autis|adhs|\bblind(?:e[rn]?)?\b|gehörlos|\btaub\b|rollstuhl|behindert"
+    r"|krank(?:e[nrs]?)?\b|krankheit|erkrank|schlaganf|asthma|gelähmt|lähmung|\bhiv\b"
+    r"|\bmuslim|\bislam|\bjüdi|\bjude\b|\bchrist(?:in|en|lich\w*)?\b|\bkathol|\bevangel"
+    r"|\bhindu|\bbuddhis|\breligi|\bglaube", re.I)
+
+
+def ohne_heikle_saetze(text: str) -> str:
+    """Diagnose oder Religion fliegt samt Satz raus; was daraus folgt, steht in den Hinweisen.
+    Vor dem Kürzen, sonst wird aus „krank“ am Schnitt „kran“ und rutscht durch."""
+    return " ".join(s for s in re.split(r"(?<=[.!?])\s+", text.strip()) if not HEIKEL.search(s))
+
+
 # Was sich nicht in Stichwörter fassen lässt; filtert nicht selbst, sondern geht an gegencheck.py.
 HINWEIS = "hinweis:"
 MAX_HINWEIS = 80

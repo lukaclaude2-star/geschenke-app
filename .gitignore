@@ -6,3 +6,6 @@ __pycache__/
 ios/*.xcodeproj
 ios/build/
 ios/GeschenkeCore/.build/
+# Rohdaten nur lokal (GEH-03, 05.12.2026): Shop-Texte gehören nicht ins öffentliche Repo, und die
+# Bedingungen der Awin-Feeds verbieten meist die Weitergabe. Ältere Stände stehen in der Git-Historie.
+katalog/quellen/

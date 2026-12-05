@@ -222,7 +222,7 @@ def test_tierallergie_verbietet_geliebtes_motiv_nicht():
                           "tierallergien": [{"tier": "katze", "mag_tier": True}]})
     assert [w.tag for w in p.wuensche] == ["katze"]
     assert "wort:katze" not in schluessel(p) and "thema:katze" not in schluessel(p) and "farbe:rot" in schluessel(p)
-    assert any(s.startswith("hinweis:Katze-Allergie") for s in schluessel(p))
+    assert any(s.startswith("hinweis:Katze: nur Motive") for s in schluessel(p))
 
 
 def test_tierallergie_ohne_liebe_laesst_ausschluss_stehen():
@@ -247,7 +247,7 @@ async def test_ernaehrung_haengt_nicht_an_der_ki(monkeypatch, text, erwartet):
 
 @pytest.mark.parametrize("text, wort", [
     ("hat gerade mit Gitarre angefangen", "Anfänger"),
-    ("sitzt im Rollstuhl", "Rollstuhl"),
+    ("sitzt im Rollstuhl", "Laufen"),
     ("ihr Mann ist gerade gestorben", "Trauer"),
     ("ist mein Chef", "Intimes"),
     ("mag keinen Schnickschnack", "Nützliches"),
@@ -310,7 +310,7 @@ async def test_ernaehrung_gilt_auch_bei_aenderung_per_chat(monkeypatch):
 async def test_klarer_hinweis_ersetzt_den_der_ki(monkeypatch):
     p = await aus_text(monkeypatch, "sitzt im Rollstuhl", roh={"hinweise": ["Rollstuhl: nichts Fummeliges"]})
     assert [s for s in schluessel(p) if s.startswith("hinweis:")] == [
-        "hinweis:Rollstuhl: kein Fahrrad, nichts zum Laufen oder Stehen"]
+        "hinweis:nichts zum Laufen oder Stehen, kein Fahrrad"]
 
 
 @pytest.mark.parametrize("text, ort", [
