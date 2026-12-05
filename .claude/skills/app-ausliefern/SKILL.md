@@ -1,6 +1,6 @@
 ---
 name: app-ausliefern
-description: Use when a change to the Geschenke iPhone app (ios/**) is finished on a work branch and should reach Luka's iPhone - compile check on the branch, merge to main, TestFlight upload (SideStore release as fallback).
+description: Use when a change to the Geschenke iPhone app (ios/**) is finished on a work branch and should reach Luka's iPhone - compile check on the branch, merge to main, TestFlight upload.
 ---
 
 # App ausliefern (Geschenke-App)
@@ -36,7 +36,7 @@ weg (05.12.2026).
    git merge --no-ff <zweig> -m "Merge <zweig>: <was>"
    git push
    ```
-   Der Push auf main startet „iOS-App bauen“ mit SideStore-Release. Nicht darauf warten.
+   Der Push auf main startet „iOS-App bauen“ (nur Übersetzungsprobe). Nicht darauf warten.
 6. **Zu TestFlight hochladen** (öffentliches Repo, Minuten gratis):
    ```bash
    gh workflow run testflight.yml --ref main
