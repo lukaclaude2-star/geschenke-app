@@ -25,7 +25,7 @@ jobs:
     env:
       VERSION: ${{ inputs.version || '1.0' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Pfade festlegen
         run: |
