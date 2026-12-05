@@ -39,9 +39,10 @@ keine Provision und kann bei Awin als Regelverstoß gelten.
    `AWIN_PROGRAMME` eintragen.
 4. Für Partner mit gutem Feed (Erlebnisse!): Toolbox → Create-a-Feed → CSV, „Select All“ → Adresse
    in `AWIN_FEEDS` eintragen, und zwar als **GitHub-Secret** (Repo → Settings → Secrets and
-   variables → Actions → `AWIN_FEEDS`, Wert wie oben als JSON). Der nächtliche Katalog-Lauf
-   (`.github/workflows/katalog.yml`) lädt die Feeds dann von selbst vor dem Katalogbau. Von Hand
-   lokal: `python scripts/lade_awin_feeds.py` → `python scripts/build_katalog.py`.
+   variables → Actions → `AWIN_FEEDS`, Wert wie oben als JSON). Seit 05.12.2026 baut kein
+   Nachtlauf mehr den Katalog (Rohdaten nicht im öffentlichen Repo, GEH-03). Lokal:
+   `python scripts/lade_awin_feeds.py` → `python scripts/build_katalog.py` → `katalog.json` committen.
+   Soll das wieder automatisch laufen, braucht es ein privates Daten-Repo, aus dem der Server katalog.json lädt.
    Danach prüfen, ob die alten `shop-<name>.json` desselben Shops doppelt sind, und sie dann
    entfernen (Luka fragen).
 5. App-Store-Text und „So entstehen die Vorschläge“ prüfen (steht schon drin: „Manche Links sind

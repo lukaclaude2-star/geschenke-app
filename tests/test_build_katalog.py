@@ -1,8 +1,19 @@
 import json
 
+import pytest
+
 from app.katalog.laden import lade_alle
+from scripts import build_katalog
 from scripts.build_katalog import katalog_text
 from tests.test_ranking import produkt
+
+
+def test_ohne_rohdaten_bricht_der_bau_ab(tmp_path, monkeypatch):
+    """Die Rohdaten liegen seit 05.12.2026 nicht mehr im Repo (GEH-03). Ohne sie entstünde ein
+    leerer Katalog, und der ginge mit dem nächsten Push live."""
+    monkeypatch.setattr(build_katalog, "WURZEL", tmp_path)
+    with pytest.raises(SystemExit, match="katalog/quellen"):
+        build_katalog.lade_quellen()
 
 
 def test_katalog_text_ein_produkt_pro_zeile_und_ladbar(tmp_path):

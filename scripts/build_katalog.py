@@ -1,6 +1,7 @@
 """Baut katalog/katalog.json aus allen katalog/quellen/*.json.
 
 Aufruf: python scripts/build_katalog.py   (braucht GROQ_API_KEY, optional NVIDIA_API_KEY, in Umgebung oder .env)
+Läuft nur noch lokal: Die Rohdaten sind nicht im Repo, katalog.json danach von Hand committen.
 """
 
 import asyncio
@@ -22,8 +23,14 @@ WURZEL = Path(__file__).resolve().parent.parent
 
 
 def lade_quellen() -> list[QuellProdukt]:
+    dateien = sorted((WURZEL / "katalog" / "quellen").glob("*.json"))
+    # Die Rohdaten liegen seit 05.12.2026 nicht mehr im öffentlichen Repo (GEH-03). Ohne sie
+    # entstünde ein leerer Katalog, und der ginge live.
+    if not dateien:
+        sys.exit("katalog/quellen ist leer. Rohdaten aus der Git-Historie holen:\n"
+                 '  git restore --source="$(git log -1 --format=%h -- katalog/quellen)^" katalog/quellen')
     quellen: list[QuellProdukt] = []
-    for datei in sorted((WURZEL / "katalog" / "quellen").glob("*.json")):
+    for datei in dateien:
         quellen.extend(QuellProdukt(**e) for e in json.loads(datei.read_text(encoding="utf-8")))
     return quellen
 
