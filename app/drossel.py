@@ -46,6 +46,11 @@ def _anschluss(adresse: str) -> str:
     return str(ipaddress.IPv6Network((ip, 64), strict=False))
 
 
+def geraete_schluessel(geraet: str) -> str:
+    """Eigener Vorspann, damit Geräte und Adressen nie denselben Zähler treffen."""
+    return "g" + hashlib.sha256(_SALZ + b"geraet" + geraet.encode()).hexdigest()[:24]
+
+
 class Drossel:
     """Feste Fenster je Schlüssel: höchstens `pro_minute` je Minute und `pro_tag` je Tag."""
 

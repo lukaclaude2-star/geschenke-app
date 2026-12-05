@@ -118,6 +118,7 @@
           "ueberschrift": "Schutz vor Missbrauch",
           "absaetze": [
             "Damit niemand den Server mit Anfragen überflutet, zählt er Anfragen je Verbindung. Dafür bildet er aus deiner IP-Adresse einen Hash mit einem geheimen Schlüssel, der bei jedem Neustart neu entsteht. Die IP-Adresse selbst wird nicht gespeichert, der Zähler liegt nur im Arbeitsspeicher und verfällt spätestens nach einem Tag.",
+            "Damit nur die echte App Vorschläge abrufen kann, meldet sie sich beim Server an. Dafür erzeugt dein iPhone bei der ersten Anfrage einen Schlüssel, der es nie verlässt. Der Server erhält den öffentlichen Teil und eine zufällige Kennung dieses Schlüssels. Er prüft sie und zählt Anfragen auch je Kennung, ebenfalls nur als Hash im Arbeitsspeicher und höchstens einen Tag. Dauerhaft speichert er sie nicht, an die KI gehen sie nicht. Auf deinem iPhone liegen die Kennung und ein Nachweis des Servers, bis du die Daten oder die App löschst.",
             "Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO. Unser berechtigtes Interesse ist, dass die App für alle erreichbar bleibt."
           ]
         },
@@ -134,6 +135,7 @@
           "ueberschrift": "Apple",
           "absaetze": [
             "Die App bekommst du über den App Store von Apple. Dafür gelten die Datenschutzbestimmungen von Apple. Hast du in iOS „Mit App-Entwicklern teilen“ eingeschaltet, erhalten wir von Apple anonyme Absturzberichte und Nutzungsstatistiken, die wir keiner Person zuordnen können.",
+            "Bei der ersten Anmeldung lässt die App ihren Schlüssel von Apple bestätigen (App Attest). Dabei erfährt Apple, dass diese App auf deinem Gerät geprüft wird. Gesprächstexte und Profile gehen dabei nicht an Apple.",
             "Die App nutzt kein Tracking über Apps und Webseiten anderer Anbieter hinweg."
           ]
         },

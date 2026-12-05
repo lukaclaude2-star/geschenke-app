@@ -10,10 +10,11 @@ from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
+from app.anmeldung import MAX_ANMELDUNG_BYTES, pruefe_sitzung, router as anmeldung_router
 from app.bilder import ORDNER as BILDER_ORDNER
 from app.config import settings
 from app.rechtliches import router as rechtliches_router
-from app.drossel import Drossel, schluessel_fuer
+from app.drossel import Drossel, geraete_schluessel, schluessel_fuer
 from app.gespraech import naechster_schritt
 from app.karten import KiDrosselVoll, karten_fuer, sammel_karten_fuer
 from app.katalog.laden import lade_katalog
@@ -30,13 +31,19 @@ def token_gueltig(request: Request) -> bool:
     """Die App schickt den Token im Header, nicht in der URL: URLs landen in Logs.
     APP_TOKEN darf mehrere Tokens mit Komma enthalten („neu,alt“): Ein ausgelesener Token lässt
     sich so mit einem neuen Release austauschen, ohne ältere Installationen sofort auszusperren.
+
+    Während der Umstellung auf App Attest gilt der Token weiter, daneben die Sitzung aus app/anmeldung.py.
+    Ist APP_TOKEN leer, gilt nur noch die Sitzung; ihr Gerät steht danach in request.state.geraet.
     Die Vorprüfung vor dem Lesen des Rumpfs und pruefe_token entscheiden beide hiermit."""
     authorization = request.headers.get("authorization")
     tokens = [t.strip() for t in settings.app_token.split(",") if t.strip()]
     # Bytes statt str: compare_digest wirft bei Nicht-ASCII-Zeichen im Header sonst einen Fehler (500).
     gesendet = (authorization or "").encode()
     gueltig = [hmac.compare_digest(gesendet, f"Bearer {t}".encode()) for t in tokens]
-    return bool(authorization) and any(gueltig)
+    if authorization and any(gueltig):
+        return True
+    request.state.geraet = pruefe_sitzung((authorization or "").removeprefix("Bearer "))
+    return request.state.geraet is not None
 
 
 def pruefe_token(request: Request) -> None:
@@ -53,8 +60,17 @@ KI_DROSSEL = Drossel(pro_minute=settings.ki_drossel_pro_minute, pro_tag=settings
 FEHLVERSUCHE = Drossel(pro_minute=10, pro_tag=100)
 
 
+def _drossel_schluessel(request: Request) -> list[str]:
+    schluessel = [schluessel_fuer(request)]
+    geraet = getattr(request.state, "geraet", None)
+    if geraet:
+        # Dieselbe Grenze auch je Gerät: Adressen lassen sich wechseln, der Geräteschlüssel nicht.
+        schluessel.append(geraete_schluessel(geraet))
+    return schluessel
+
+
 def _erlaubt(drossel: Drossel, request: Request, kosten: int = 1) -> bool:
-    return drossel.erlaubt(schluessel_fuer(request), kosten)
+    return all(drossel.erlaubt(s, kosten) for s in _drossel_schluessel(request))
 
 
 def _gedrosselt(request: Request, kosten: int) -> None:
@@ -142,7 +158,8 @@ async def _durchlassen(request: Request, call_next) -> Response:
         if laenge is None:
             # Ohne Länge ließe sich ein beliebig großer Rumpf stückweise schicken.
             return JSONResponse(status_code=411, content={"fehler": "laenge_fehlt"})
-        if not laenge.isdigit() or int(laenge) > MAX_ANFRAGE_BYTES:
+        grenze = MAX_ANMELDUNG_BYTES if request.url.path.startswith("/anmeldung/") else MAX_ANFRAGE_BYTES
+        if not laenge.isdigit() or int(laenge) > grenze:
             return JSONResponse(status_code=413, content={"fehler": "zu_gross"})
     abgewiesen = _vorab_abgewiesen(request)
     if abgewiesen is not None:
@@ -172,24 +189,27 @@ def _vorab_abgewiesen(request: Request) -> JSONResponse | None:
     if pfad not in GESCHUETZTE_PFADE:
         return None
     zu_viele = JSONResponse(status_code=429, content={"detail": "zu_viele_anfragen"})
-    schluessel = schluessel_fuer(request)
     if not token_gueltig(request):
         # Die Sperre trifft nur falsche Tokens: Hinter derselben Adresse (Schul-WLAN, Mobilfunk) sitzen
-        # auch echte Nutzer. Der Token steht ohnehin in jeder App, Raten bringt nichts.
-        if not FEHLVERSUCHE.erlaubt(schluessel):
+        # auch echte Nutzer. Ohne gültige Sitzung gibt es kein Gerät, also zählt nur die Adresse.
+        if not FEHLVERSUCHE.erlaubt(schluessel_fuer(request)):
             return zu_viele
         return JSONResponse(status_code=401, content={"detail": "Nicht berechtigt"})
     ki = pfad in KI_PFADE
     # Erst prüfen, dann zählen: Lehnt die KI-Drossel ab, bleibt das allgemeine Kontingent unberührt.
-    if DROSSEL.gesperrt(schluessel) or (ki and KI_DROSSEL.gesperrt(schluessel)):
+    alle = _drossel_schluessel(request)
+    if any(DROSSEL.gesperrt(s) or (ki and KI_DROSSEL.gesperrt(s)) for s in alle):
         return zu_viele
-    DROSSEL.erlaubt(schluessel)
-    if ki:
-        KI_DROSSEL.erlaubt(schluessel)
+    for schluessel in alle:
+        DROSSEL.erlaubt(schluessel)
+        if ki:
+            KI_DROSSEL.erlaubt(schluessel)
     request.state.vorab_gezaehlt = True
     return None
 
 
+# Die Anmeldung braucht keinen Token (sie stellt ihn erst aus) und steht darum nicht in GESCHUETZTE_PFADE.
+app.include_router(anmeldung_router)
 app.include_router(rechtliches_router)
 # Fotos sind nicht geheim; die App lädt sie wie fremde Produktbilder ohne Token.
 app.mount("/beispielbilder", StaticFiles(directory=BILDER_ORDNER, check_dir=False), name="beispielbilder")

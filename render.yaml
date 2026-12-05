@@ -11,5 +11,9 @@ services:
       # sync: false bedeutet: Wert im Render-Dashboard eintragen, nie im Repo.
       - key: APP_TOKEN
         sync: false
+      - key: ANMELDE_GEHEIMNIS
+        sync: false
+      - key: APPLE_TEAM_ID
+        sync: false
       - key: GROQ_API_KEY
         sync: false

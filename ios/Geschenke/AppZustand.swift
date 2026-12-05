@@ -131,6 +131,9 @@ final class AppZustand: ObservableObject {
         try? speicher.loescheAlles()
         // AsyncImage legt Bilder in URLCache.shared ab; sie verraten, was man sich angesehen hat.
         URLCache.shared.removeAllCachedResponses()
+        // Sofort löschen und danach im Aktor: Der räumt auch auf, was eine laufende Anmeldung noch ablegt.
+        UserDefaultsAusweis().loeschen()
+        Task { await Konfiguration.zugang.vergiss() }
         var neu = AppDaten()
         neu.einfuehrungGesehen = true
         daten = neu

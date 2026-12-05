@@ -32,11 +32,14 @@ targets:
         # Nunito Sans für Text. Feste Schnitte aus ios/werkzeuge/schriften/instanzen.py.
         UIAppFonts: [FrauncesSoft-Bold.ttf, NunitoSans-Regular.ttf, NunitoSans-SemiBold.ttf,
                      NunitoSans-Bold.ttf, NunitoSans-ExtraBold.ttf]
-        # Kommt beim CI-Build aus dem GitHub-Secret APP_TOKEN, steht nie im Repo.
-        AppToken: $(APP_TOKEN)
         # Nur HTTPS über URLSession, keine eigene Verschlüsselung: von der Exportdokumentation
         # befreit. Spart die Frage bei jedem Upload in App Store Connect.
         ITSAppUsesNonExemptEncryption: false
+    entitlements:
+      path: Geschenke/Geschenke.entitlements
+      properties:
+        # TestFlight und App Store nutzen immer production.
+        com.apple.developer.devicecheck.appattest-environment: production
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: de.luka.geschenke
@@ -44,5 +47,4 @@ targets:
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1"
-        APP_TOKEN: ""
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon

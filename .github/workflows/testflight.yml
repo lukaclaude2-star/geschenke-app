@@ -2,7 +2,7 @@ name: TestFlight hochladen
 
 # Signiert ohne Mac: Xcode holt Zertifikat und Profil selbst über den API-Schlüssel
 # (Cloud-Signing, Schlüssel-Rolle Admin) und lädt den Build direkt zu App Store Connect.
-# Öffentliches Repo: keine .ipa als Artifact, die enthält den App-Token.
+# Keine .ipa als Artifact: Die App kommt nur über TestFlight und den App Store.
 
 on:
   workflow_dispatch:
@@ -65,8 +65,6 @@ jobs:
         run: printf '%s' "$ASC_KEY_P8" > "$KEY_PATH"
 
       - name: Archiv bauen und signieren
-        env:
-          APP_TOKEN: ${{ secrets.APP_TOKEN }}
         run: |
           xcodebuild -project Geschenke.xcodeproj -scheme Geschenke \
             -configuration Release -destination 'generic/platform=iOS' \
@@ -76,7 +74,6 @@ jobs:
             -authenticationKeyID "${{ secrets.ASC_KEY_ID }}" \
             -authenticationKeyIssuerID "${{ secrets.ASC_ISSUER_ID }}" \
             DEVELOPMENT_TEAM="${{ secrets.APPLE_TEAM_ID }}" CODE_SIGN_STYLE=Automatic \
-            APP_TOKEN="$APP_TOKEN" \
             MARKETING_VERSION="$VERSION" \
             CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
             archive 2>&1 | grep -E "error:|warning: .*(Geschenke|[Ss]ign|[Pp]rovision)|ARCHIVE" || true

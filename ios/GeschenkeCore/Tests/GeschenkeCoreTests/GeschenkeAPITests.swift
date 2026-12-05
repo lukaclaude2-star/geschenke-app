@@ -21,7 +21,7 @@ final class FakeTransport: Transport {
 
 final class GeschenkeAPITests: XCTestCase {
     private func api(_ transport: FakeTransport) -> GeschenkeAPI {
-        GeschenkeAPI(basis: URL(string: "https://server.test")!, token: "geheim", transport: transport)
+        GeschenkeAPI(basis: URL(string: "https://server.test")!, zugang: FesterZugang(), transport: transport)
     }
 
     private func body(_ anfrage: URLRequest) throws -> [String: Any] {
@@ -83,7 +83,7 @@ final class GeschenkeAPITests: XCTestCase {
 
     func testOhneEinwilligungGehtNichtsRaus() async {
         let t = FakeTransport()
-        let api = GeschenkeAPI(basis: URL(string: "https://server.test")!, token: "geheim", transport: t,
+        let api = GeschenkeAPI(basis: URL(string: "https://server.test")!, zugang: FesterZugang(), transport: t,
                                darfSenden: { false })
         await XCTAssertThrowsFehler(.keineEinwilligung) { _ = try await api.naechsteFrage(laenge: "normal", nachrichten: []) }
         await XCTAssertThrowsFehler(.keineEinwilligung) { _ = try await api.karten(profil: testProfil(), gesehen: [], anzahl: 5) }
