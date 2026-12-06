@@ -47,8 +47,9 @@ public struct GeschenkeAPI {
         try await post("profil/aus-gespraech", ProfilAusGespraechAnfrage(nachrichten: nachrichten))
     }
 
-    public func profilAendern(_ profil: Profil, anweisung: String) async throws -> Profil {
-        try await post("profil/aendern", ProfilAendernAnfrage(profil: profil, anweisung: anweisung))
+    public func profilAendern(_ profil: Profil, anweisung: String, rueckfrage: String? = nil) async throws -> Profil {
+        try await post("profil/aendern", ProfilAendernAnfrage(profil: profil, anweisung: anweisung,
+                                                              rueckfrage: rueckfrage))
     }
 
     public func karten(profil: Profil, gesehen: [String], anzahl: Int) async throws -> KartenAntwort {

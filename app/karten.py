@@ -100,13 +100,13 @@ async def stapel_fuer(pool: list[tuple[float, KatalogProdukt]], profil: Profil, 
     KI-Drossel) die Ideen, füllen weitere Produkte auf. Den Gegencheck zählt die KI-Drossel auch,
     ist sie voll, gibt es KiDrosselVoll."""
     if hinweise_von(profil):
-        vorrat, _ = waehle_aus(pool, min(GEGENCHECK_VORRAT * anzahl, GEGENCHECK_MAX))
+        vorrat, _ = waehle_aus(pool, min(GEGENCHECK_VORRAT * anzahl, GEGENCHECK_MAX), profil)
         if vorrat and not ki_erlaubt():
             raise KiDrosselVoll()
         passend = await ohne_unpassende(vorrat, profil)
         punkte = {p.id: wert for wert, p in pool}
         pool = [(punkte[p.id], p) for p in passend]
-    alle, wird_duenn = waehle_aus(pool, anzahl)
+    alle, wird_duenn = waehle_aus(pool, anzahl, profil)
     luecken = unterversorgt(pool, profil)
     reserve = min(anzahl // 2, IDEEN_JE_LUECKE * len(luecken))
     produkte = alle[:anzahl - reserve]

@@ -329,6 +329,20 @@ def mit_gruppen(tags) -> set[str]:
     return set(tags) | {THEMA_GRUPPE[t] for t in tags if t in THEMA_GRUPPE}
 
 
+# Ein Ausschluss des Oberbegriffs sperrt auch die genaueren Stichwörter, die die KI oft ohne ihn vergibt
+# (gemessen 05.12.2026: 839 von 1.559 Büchern ohne „lesen“). „Keine Kleidung“ wird thema:mode und sperrt
+# weder Schmuck noch Taschen oder Uhren.
+_KEINE_KLEIDUNG = {"mode", "accessoires", "uhren", "sonnenbrillen", "manschettenknoepfe",
+                   "schmuck", *GRUPPEN["schmuck"], "taschen", *GRUPPEN["taschen"]}
+UMFASST: dict[str, frozenset[str]] = {
+    "mode": frozenset(THEMEN_NACH_BEREICH["mode"]) - _KEINE_KLEIDUNG,
+    "lesen": frozenset({"krimis", "thriller", "liebesromane", "kinderbuecher", "sachbuecher", "biografien",
+                        "gedichte"}),
+    "beauty": frozenset(THEMEN_NACH_BEREICH["beauty"]) - {"beauty", "tattoos"},
+    "deko": frozenset({"kerzen", "poster", "vasen", "bilderrahmen", "weihnachtsdeko"}),
+}
+
+
 LEBENSLAGEN: dict[str, str] = {
     "umzug": "📦 Umzug",
     "rente": "🌅 Rente",
@@ -500,4 +514,9 @@ EIGENSCHAFT_MUSTER: dict[str, tuple[str, ...]] = {
                       r"lakritz", r"nasch", r"marzipan", r"tr[üu]ffel"),
     "leder": (r"leder",),
     "duft": (r"duft", r"parf[üu]m", r"eau de"),
+    # „ohne Batterien“ und „plastikfrei“ sind gerade das Gewünschte.
+    "elektronik": (r"elektron", r"digital(?!druck)", r"bluetooth", r"(?<!ohne )akku", r"(?<!ohne )batterie",
+                   r"usb\b", r"wlan", r"wifi", r"wi-fi"),
+    "plastik": (r"(?<!ohne )plastik(?!frei|müll|spar|vermeid)", r"(?<!ohne )kunststoff(?!frei)", r"folie",
+                r"pvc\b"),
 }

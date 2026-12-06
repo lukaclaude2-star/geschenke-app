@@ -20,6 +20,8 @@ final class ChatModell: ObservableObject {
     private let api: GeschenkeAPI
     private var letzteAktion: (() async -> Void)?
     private var budget: (min: Double?, max: Double?)?
+    /// Profil mit Rückfrage: Gezeigt wird es erst nach der Antwort, bis dahin gilt die Sperre (Grundbaustein 3).
+    private var vorlaeufig: Profil?
 
     init(laenge: String, api: GeschenkeAPI) {
         self.laenge = laenge
@@ -39,6 +41,10 @@ final class ChatModell: ObservableObject {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, kannSenden else { return }
         nachrichten.append(ChatNachricht(rolle: "nutzer", text: text))
+        if let vorlaeufig {
+            await rueckfrageBeantworten(text, vorlaeufig: vorlaeufig)
+            return
+        }
         if budget == nil, nachrichten.filter({ $0.rolle == "nutzer" }).count == 1 {
             nachrichten.append(ChatNachricht(rolle: "app", text: Self.budgetFrage))
             platzhalter = ""
@@ -87,14 +93,34 @@ final class ChatModell: ObservableObject {
     private func profilBauen() async {
         letzteAktion = { [weak self] in await self?.profilBauen() }
         await mitWarten {
-            var neu = try await self.api.profilAusGespraech(self.fuerServer)
-            // Der Regler gewinnt gegen das, was die KI aus dem Text liest.
-            if let budget = self.budget {
-                neu.budgetMin = budget.min
-                neu.budgetMax = budget.max
+            let neu = try await self.mitReglerBudget(self.api.profilAusGespraech(self.fuerServer))
+            if let frage = neu.rueckfrage {
+                self.vorlaeufig = neu
+                self.nachrichten.append(ChatNachricht(rolle: "app", text: frage))
+                self.platzhalter = ""
+            } else {
+                self.profil = neu
             }
-            self.profil = neu
         }
+    }
+
+    private func rueckfrageBeantworten(_ antwort: String, vorlaeufig: Profil) async {
+        letzteAktion = { [weak self] in await self?.rueckfrageBeantworten(antwort, vorlaeufig: vorlaeufig) }
+        await mitWarten {
+            let neu = try await self.api.profilAendern(vorlaeufig, anweisung: antwort, rueckfrage: vorlaeufig.rueckfrage)
+            // Erst nach Erfolg: Bei einem Netzfehler wiederholt „Nochmal“ dieselbe Antwort.
+            self.vorlaeufig = nil
+            self.profil = self.mitReglerBudget(neu)
+        }
+    }
+
+    /// Der Regler gewinnt gegen das, was die KI aus dem Text liest.
+    private func mitReglerBudget(_ profil: Profil) -> Profil {
+        guard let budget else { return profil }
+        var profil = profil
+        profil.budgetMin = budget.min
+        profil.budgetMax = budget.max
+        return profil
     }
 
     /// Zeigt nach 5 Sekunden den Wartetext (`wachtAufText`) – Render Free braucht aus dem Schlaf bis zu einer Minute.

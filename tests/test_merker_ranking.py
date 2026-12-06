@@ -19,9 +19,9 @@ from app.main import KATALOG
 from app.modelle import Ausschluss, KatalogProdukt
 # _trifft_zielgruppe/_trifft_ernaehrung von heute: Runde 1 hat die Ab-18-Regeln absichtlich geändert
 # (IOS-02). Verglichen wird der Prüfweg, nicht diese Regeln.
-from app.ranking import _klein, _trifft_ernaehrung, _trifft_zielgruppe
+from app.ranking import _KLEIDUNG_TITEL, _THEMA_WORT, _klein, _trifft_ernaehrung, _trifft_zielgruppe
 from app.vokabular import (EIGENSCHAFT_MUSTER, EIGENSCHAFTEN, ERNAEHRUNG, FARB_LABELS, FARBEN, LEBENSLAGEN, THEMEN,
-                           ZIELGRUPPEN, mit_gruppen)
+                           UMFASST, ZIELGRUPPEN, mit_gruppen)
 from tests.test_ranking import produkt, profil
 
 VOLLTEST = os.environ.get("MERKER_VOLLTEST") == "1"
@@ -35,7 +35,8 @@ SCHRITT, SCHRITT_DICHT = (5, 1) if VOLLTEST else (100, 10)
 def _muster(art: str, wert: str) -> re.Pattern | None:
     """Ein vorkompilierter Regex je Ausschluss; Eigenschaften mit allen Wörtern in einem Durchlauf."""
     if art == "thema":
-        woerter = [re.escape(wert.replace("_", " "))]
+        # Bewusst geändert (profiltest-fixes): „Modell“, „modern“ sind keine Mode.
+        woerter = [_THEMA_WORT.get(wert) or re.escape(wert.replace("_", " "))]
     elif art == "farbe":
         woerter = [re.escape(w) for w in {wert, FARB_LABELS.get(wert, wert).lower()}]
     elif art == "eigenschaft":
@@ -58,8 +59,10 @@ def ist_ausgeschlossen(p: KatalogProdukt, ausschluesse: list[Ausschluss]) -> boo
         wert = wert.strip().lower()
         if not wert:
             continue
+        # Bewusst geändert (profiltest-fixes): Oberthemen umfassen ihre Unterthemen, „mode“ auch Kleidung im Titel.
         if art == "thema" and (wert in mit_gruppen(p.themen) or wert in p.lebenslagen
-                               or _trifft(art, wert, text)):
+                               or not UMFASST.get(wert, frozenset()).isdisjoint(p.themen) or _trifft(art, wert, text)
+                               or (wert == "mode" and _KLEIDUNG_TITEL.search(titel) is not None)):
             return True
         if art == "farbe" and (wert in p.farben or _trifft(art, wert, titel)):
             return True

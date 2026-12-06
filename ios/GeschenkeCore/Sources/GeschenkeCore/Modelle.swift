@@ -31,18 +31,21 @@ public struct Profil: Codable, Equatable {
     public var ausschluesse: [Ausschluss]
     public var budgetMax: Double?
     public var budgetMin: Double?
+    /// Nur im ersten Profil aus dem Gespräch: Diese Frage stellt der Chat, bevor er das Profil zeigt.
+    public var rueckfrage: String?
 
     public init(zusammenfassung: String, wuensche: [Wunsch], ausschluesse: [Ausschluss], budgetMax: Double?,
-                budgetMin: Double? = nil) {
+                budgetMin: Double? = nil, rueckfrage: String? = nil) {
         self.zusammenfassung = zusammenfassung
         self.wuensche = wuensche
         self.ausschluesse = ausschluesse
         self.budgetMax = budgetMax
         self.budgetMin = budgetMin
+        self.rueckfrage = rueckfrage
     }
 
     enum CodingKeys: String, CodingKey {
-        case zusammenfassung, wuensche, ausschluesse
+        case zusammenfassung, wuensche, ausschluesse, rueckfrage
         case budgetMax = "budget_max"
         case budgetMin = "budget_min"
     }
@@ -63,9 +66,11 @@ public struct Profil: Codable, Equatable {
         ausschluesse = try c.decode([Ausschluss].self, forKey: .ausschluesse)
         budgetMax = try c.decodeIfPresent(Double.self, forKey: .budgetMax)
         budgetMin = try c.decodeIfPresent(Double.self, forKey: .budgetMin)
+        rueckfrage = try c.decodeIfPresent(String.self, forKey: .rueckfrage)
     }
 
     // Budget immer mitschicken (auch als null), damit der Server es eindeutig sieht.
+    // Die Rückfrage nie: Sie geht als eigenes Feld mit der Antwort raus (ProfilAendernAnfrage).
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(budgetMin, forKey: .budgetMin)
@@ -275,6 +280,7 @@ struct ProfilAusGespraechAnfrage: Encodable {
 struct ProfilAendernAnfrage: Encodable {
     let profil: Profil
     let anweisung: String
+    let rueckfrage: String?
 }
 
 struct KartenAnfrage: Encodable {

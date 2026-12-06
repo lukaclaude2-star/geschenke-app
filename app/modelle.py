@@ -149,8 +149,11 @@ class Profil(BaseModel):
     ausschluesse: list[Ausschluss] = Field(max_length=MAX_AUSSCHLUESSE)
     budget_min: float | None = Field(default=None, ge=0, le=MAX_BUDGET, allow_inf_nan=False)
     budget_max: float | None = Field(default=None, ge=0, le=MAX_BUDGET, allow_inf_nan=False)
+    # Nur im ersten Profil aus dem Gespräch: Die App stellt die Frage, bevor sie das Profil zeigt.
+    rueckfrage: str | None = None
 
     _zusammenfassung_filtern = field_validator("zusammenfassung", mode="before")(zusammenfassung_ohne_heikles)
+    _rueckfrage_kuerzen = field_validator("rueckfrage", mode="before")(gekuerzt)
     _wuensche_begrenzen = field_validator("wuensche", mode="before")(staerkste_wuensche)
     _doppelte_weg = field_validator("ausschluesse", mode="before")(ohne_doppelte)
 
@@ -244,5 +247,7 @@ class ProfilAusGespraechAnfrage(BaseModel):
 class ProfilAendernAnfrage(BaseModel):
     profil: Profil
     anweisung: str
+    # Gesetzt, wenn die Anweisung die Antwort auf Profil.rueckfrage ist.
+    rueckfrage: str | None = None
 
-    _anweisung_kuerzen = field_validator("anweisung", mode="before")(gekuerzt)
+    _anweisung_kuerzen = field_validator("anweisung", "rueckfrage", mode="before")(gekuerzt)

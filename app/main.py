@@ -277,7 +277,7 @@ async def route_profil_aus_gespraech(anfrage: ProfilAusGespraechAnfrage) -> Prof
 
 @app.post("/profil/aendern", dependencies=mit_ki)
 async def route_profil_aendern(anfrage: ProfilAendernAnfrage) -> Profil:
-    return await profil_aendern(anfrage.profil, anfrage.anweisung)
+    return await profil_aendern(anfrage.profil, anfrage.anweisung, anfrage.rueckfrage)
 
 
 @app.post("/karten", dependencies=geschuetzt)

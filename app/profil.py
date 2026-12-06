@@ -28,7 +28,7 @@ Ausschluss-Schlüssel haben die Form "<art>:<wert>":
 - "farbe:<{"|".join(FARBEN)}>"
 - "eigenschaft:<{"|".join(EIGENSCHAFTEN)}>"
 - "ernaehrung:<{"|".join(ERNAEHRUNG)}>" – lebt die Person vegan, vegetarisch, glutenfrei (auch Zöliakie)
-  oder isst halal, immer dieser Ausschluss; zusätzlich gern der passende Wunsch
+  oder isst halal, immer dieser Ausschluss und kein Wunsch dafür
 - "wort:<kürzester treffender Wortstamm, klein>" – nur wenn nichts anderes passt
   (Beispiel: „nichts mit Katzen-Motiv“ wird zu wort mit dem Wert katze).
 Gewicht: 1.5 = liebt es / ganz wichtig, 1.0 = mag es, 0.5 = nebenbei.
@@ -101,6 +101,8 @@ lass jeden Schlüssel weg, der sich nicht ändert:
 alter, fuer_kind und hat_kind nur, wenn die Anweisung daran etwas ändert – dann alle drei.
 Gilt ein Hinweis nicht mehr, steht sein Schlüssel ("hinweis:…") in entfernte_ausschluesse.
 Ein neues Gewicht für einen bestehenden Wunsch steht in neue_wuensche.
+Steht "rueckfrage" dabei, ist die Anweisung die Antwort des Kunden auf diese Frage der App: Sagt er ja,
+entferne die passenden Ausschlüsse; sonst ändere nichts daran.
 
 {REGELN}"""
 
@@ -146,6 +148,32 @@ def _namen(roh) -> dict[str, float]:
     return namen
 
 
+# Vorlieben gehören zu den Wünschen. Als Hinweis würden sie im Gegencheck Produkte streichen und in der
+# App als „was nicht passt zu ‚mag Buntstifte‘“ erscheinen.
+_VORLIEBE = re.compile(r"^(?:mag|liebt|fan|freut|interessiert|begeistert|geht|spielt|sammelt|probiert|baut|sitzt|"
+                       r"schaut|guckt|hört|liest|malt|zeichnet|kocht|backt|grillt|reist|wandert|trinkt|bastelt|näht|"
+                       r"strickt|häkelt|töpfert|fotografiert|tanzt|singt|angelt|gärtnert)\b|\bgerne?\b", re.I)
+# Familie ist ein Fakt, keine Einschränkung („zwei kleine Kinder 3 und 5“).
+_FAMILIE = re.compile(r"\b(?:kinder|kids|enkel\w*|urenkel\w*)\b", re.I)
+_EINSCHRAENKUNG = re.compile(r":|allergi|rollstuhl|rollator|\b(?:kein\w*|nicht\w*|nie|ohne|nur|schon|bereits|früher|wenig|kaum|"
+                             r"schlecht)\b", re.I)
+
+
+def _nur_einschraenkungen(roh) -> list:
+    return [h for h in _liste(roh)
+            if not isinstance(h, str) or _EINSCHRAENKUNG.search(h)
+            or not (_VORLIEBE.search(h.strip()) or _FAMILIE.search(h))]
+
+
+def _ohne_doppelte_namen(namen: dict[str, float], wuensche: dict[str, float]) -> dict[str, float]:
+    """„Harry Potter“ gibt es als Stichwort: Als Name zusätzlich zählte jedes HP-Produkt doppelt."""
+    for name in list(namen):
+        tag = name.removeprefix(NAME).replace(" ", "_")
+        if tag in THEMEN:
+            wuensche.setdefault(tag, namen.pop(name))
+    return namen
+
+
 def _ergaenze_hinweise(roh, ausschluesse: list[str]) -> None:
     """Hinweise weichen den harten Ausschlüssen: Ist die Liste voll, fallen Hinweise weg, nie ein Ausschluss."""
     bekannt = {s.lower() for s in ausschluesse}
@@ -162,6 +190,17 @@ def _ergaenze_hinweise(roh, ausschluesse: list[str]) -> None:
         ausschluesse.remove(s)
 
 
+# Schlüssel, die die KI trotz Vokabular schreibt; verworfen wäre der Ausschluss einfach weg.
+_AUSSCHLUSS_ALIAS = {
+    "thema:kosmetik": "thema:beauty", "thema:buecher": "thema:lesen", "thema:buch": "thema:lesen",
+    "thema:gutscheine": "thema:erlebnis", "thema:gutschein": "thema:erlebnis", "thema:erlebnisse": "thema:erlebnis",
+    "thema:tassen": "wort:tasse", "thema:tasse": "wort:tasse", "thema:becher": "wort:tasse",
+    "thema:kleidung": "thema:mode", "thema:klamotten": "thema:mode",
+    "thema:suessigkeiten": "eigenschaft:suessigkeiten", "thema:elektronik": "eigenschaft:elektronik",
+    "farbe:pink": "farbe:rosa", "farbe:violett": "farbe:lila", "farbe:weiß": "farbe:weiss", "farbe:grün": "farbe:gruen",
+}
+
+
 def _ausschluss_schluessel(roh) -> list[str]:
     ergebnis: list[str] = []
     for a in _liste(roh):
@@ -170,6 +209,7 @@ def _ausschluss_schluessel(roh) -> list[str]:
             continue
         art, _, wert = schluessel.strip().partition(":")
         schluessel = f"{art}:{wert.strip().lower()[:MAX_WORT].strip()}" if art == "wort" else f"{art}:{wert.strip()}"
+        schluessel = _AUSSCHLUSS_ALIAS.get(schluessel.lower(), schluessel)
         if ist_gueltiger_ausschluss(schluessel) and schluessel not in ergebnis:
             ergebnis.append(schluessel)
     return ergebnis
@@ -206,6 +246,8 @@ def _profil(zusammenfassung: str, wuensche: dict[str, float], ausschluesse: list
         raise ZuVieleAusschluesse()
     if budget is not None and budget_min is not None and budget_min > budget:
         budget, budget_min = budget_min, budget  # KI hat die Grenzen vertauscht
+    # Wer vegan lebt, bekommt den Filter. Als Wunsch zog „vegan“ veganes Parfüm und Barfußschuhe nach oben.
+    wuensche = {t: g for t, g in wuensche.items() if f"ernaehrung:{t}" not in ausschluesse}
     return Profil(
         zusammenfassung=zusammenfassung,
         wuensche=[Wunsch(tag=t, label=tag_label(t), gewicht=g) for t, g in wuensche.items()],
@@ -269,9 +311,71 @@ _HINWEIS_IM_TEXT = [
     (re.compile(r"(?:mein|meine|unser|unsere) (?:chef|vorgesetzt|boss)|ist mein(?:e)? chef", re.I),
      "Chef oder Chefin: nichts Intimes oder Romantisches"),
     (re.compile(r"kein\w* schnickschnack|nur nützlich|nichts unnützes", re.I), "nur Nützliches, kein Schnickschnack"),
-    (re.compile(r"(?:wenig|kaum|keinen) platz", re.I), "wenig Platz: nichts Großes"),
+    (re.compile(r"(?:wenig|kaum|keinen) platz|kleine[nr]? (?:wohnung|zimmer)|wg-zimmer", re.I),
+     "wenig Platz: nichts Großes"),
     (re.compile(r"arthrose|arthritis|rheuma|parkinson", re.I), "Hände eingeschränkt: nichts Fummeliges"),
 ]
+# Klare Absagen, die die KI im Profiltest (02.12.2026) vergaß oder als ungültigen Schlüssel schrieb.
+_KEIN = r"\bkein\w* (?:\w+ )?"
+_AUSSCHLUSS_IM_TEXT = [
+    (re.compile(_KEIN + r"b[üu]ch(?:er)?\b|nichts zum lesen", re.I), ("thema:lesen",)),
+    (re.compile(_KEIN + r"(?:gutschein|erlebnis)", re.I), ("thema:erlebnis",)),
+    (re.compile(_KEIN + r"(?:deko|staubfänger)", re.I), ("thema:deko",)),
+    (re.compile(r"nichts zum anziehen|" + _KEIN + r"(?:baby|kinder)?(?:kleidung|klamotten|anziehsachen)", re.I),
+     ("thema:mode",)),
+    (re.compile(_KEIN + r"trikots?\b", re.I), ("wort:trikot",)),
+    (re.compile(_KEIN + r"(?:parf[üu]m|d[üu]fte?\b)|duftallerg|parf[üu]mallerg|allergisch gegen (?:\w+ )?(?:d[üu]ft|parf)",
+                re.I), ("thema:parfum", "eigenschaft:duft")),
+    (re.compile(_KEIN + r"(?:kosmetik|make-?up|schminke|beauty)", re.I), ("thema:beauty",)),
+    (re.compile(r"nichts (?:\w+ )?mit (?:einem )?bildschirm|nichts elektronisches|"
+                + _KEIN + r"(?:bildschirm|elektronik|display|gadget)", re.I), ("eigenschaft:elektronik",)),
+    (re.compile(_KEIN + r"(?:tassen?|becher)\b", re.I), ("wort:tasse",)),
+    (re.compile(r"\b(?:hasst|kein\w*|nichts)\b(?: \w+){0,2} (?:pink|rosa)", re.I), ("farbe:rosa",)),
+    (re.compile(_KEIN + r"(?:kuscheltier|plüsch|stofftier)", re.I), ("thema:kuscheltiere",)),
+    (re.compile(r"nichts süßes|diabet|" + _KEIN + r"(?:süßigkeiten|süßes|schokolade|zucker\b)", re.I),
+     ("eigenschaft:suessigkeiten",)),
+    (re.compile(r"(?:" + _KEIN + r"|\bnichts (?:\w+ )?)schmuck\b", re.I), ("thema:schmuck",)),
+]
+_FANARTIKEL = re.compile(r"fan-?artikel|merch", re.I)
+# Genannte Interessen, die die KI im Profiltest zu allgemein übersetzte oder wegließ. Das genaue Stichwort
+# ersetzt das allgemeine, außer der Kunde nennt das allgemeine selbst („Katzen und überhaupt alle Tiere“).
+_WUNSCH_IM_TEXT = [
+    (re.compile(r"\bkatzen?\b|\bkater\b|kätzchen", re.I), "katze", ("tiere",)),
+    (re.compile(r"\bhunde?n?\b|\bwelpen?\b", re.I), "hund", ("tiere",)),
+    (re.compile(r"\bpferde?n?\b|\bpon(?:y|ys|ies)\b", re.I), "pferde", ("tiere",)),
+    (re.compile(r"\bkerzen?\b", re.I), "kerzen", ("deko",)),
+    (re.compile(r"\bkrimis?\b", re.I), "krimis", ("lesen",)),
+    (re.compile(r"\bthriller", re.I), "thriller", ("lesen",)),
+    (re.compile(r"modell(?:eisen)?bahn|\bspur (?:h0|n|tt|z)\b|märklin", re.I), "modelleisenbahn", ("modellbau",)),
+    (re.compile(r"dinosaurier|\bdinos?\b", re.I), "dinosaurier", ()),
+    (re.compile(r"\blego\b", re.I), "lego", ()),
+    (re.compile(r"einh[öo]rn", re.I), "einhoerner", ()),
+    (re.compile(r"\bmal(?:t|en)\b", re.I), "malen", ("kunst",)),
+    # nicht „ist mir ein Rätsel“
+    (re.compile(r"kreuzwort|sudoku|(?<!ein )rätsel", re.I), "raetsel", ("puzzle", "spiele")),
+    (re.compile(r"fotos? (?:von|aus) (?:der|seiner|ihrer) familie|familienfotos", re.I), "bilderrahmen", ("fotografie",)),
+    (re.compile(r"\bexperimente\b|experimentierkast|\bforscht|wissenschaft", re.I), "wissenschaft", ()),
+    (re.compile(r"\bzeichne[nt]\b(?! sich)|copic", re.I), "zeichnen", ()),
+    (re.compile(r"\bstrick(?:t|en|zeug|nadel\w*|wolle)\b", re.I), "stricken", ("handarbeit",)),  # nicht „Strickjacke“
+    (re.compile(r"\bsing(?:t|en)\b|chor\b", re.I), "singen", ("musik",)),
+    (re.compile(r"\bwerkstatt|\bwerkel|\bwerkzeug", re.I), "werkzeug", ("heimwerken",)),
+    (re.compile(r"schallplatte|\bvinyl|plattenspieler", re.I), "vinyl", ()),  # ersetzt die Musik nicht
+    (re.compile(r"\b(?:zimmer)?pflanzen?\b|sukkulent|kakte(?:en|us)", re.I), "pflanzen", ("garten",)),
+    (re.compile(r"\bjournaling\b|bullet ?journal|tagebuch", re.I), "journaling", ("schreibwaren",)),  # nicht „Journalistin“
+    (re.compile(r"brettspiel|gesellschaftsspiel", re.I), "brettspiele", ("spiele",)),
+]
+_ALLGEMEIN_IM_TEXT = {
+    "tiere": re.compile(r"\btiere?\b", re.I), "deko": re.compile(r"\bdeko", re.I),
+    "lesen": re.compile(r"\blesen\b|\bbücher|\bbuch\b", re.I), "modellbau": re.compile(r"modellbau|bausätze?", re.I),
+    "kunst": re.compile(r"\bkunst", re.I), "puzzle": re.compile(r"puzzle", re.I),
+    "fotografie": re.compile(r"fotografi|kamera", re.I), "handarbeit": re.compile(r"handarbeit", re.I),
+    "musik": re.compile(r"\bmusik", re.I), "heimwerken": re.compile(r"heimwerk", re.I),
+    "garten": re.compile(r"\bgarten", re.I), "schreibwaren": re.compile(r"schreibwaren", re.I),
+    "spiele": re.compile(r"\bspiel(?:e|en)?\b", re.I),
+}
+_GEBURT = re.compile(r"\bgeburt\b|\bbaby\b|neugeboren|nachwuchs|(?:mutter|vater|eltern) geworden", re.I)
+_ALLERGIE = re.compile(r"allergi", re.I)
+_ABNEIGUNG = re.compile(r"(?:angst vor|hasst)\s+(?:\w+\s+)?$", re.I)
 
 
 # Nur Großgeschriebenes: „in Hamburg“, „in Bad Homburg“, aber nicht „in einer kleinen Wohnung“.
@@ -296,11 +400,82 @@ def _sagt(muster: re.Pattern, text: str) -> bool:
     return any(not _VERNEINT.search(text[:m.start()]) for m in muster.finditer(text))
 
 
-def _aus_text(profil: Profil, text: str) -> Profil:
+_NEIN_VORN = re.compile(r"kein|nicht", re.I)
+
+
+def _sagt_ab(muster: re.Pattern, text: str) -> bool:
+    """Wie _sagt, aber eine Absage mit eigenem „kein“ gilt immer: In „keine Bücher und keine Kuscheltiere“
+    verneint das erste „keine“ nicht das zweite."""
+    return any(_NEIN_VORN.match(m.group()) or not _VERNEINT.search(text[:m.start()])
+               for m in muster.finditer(text))
+
+
+def _ist_vorliebe(text: str, m: re.Match) -> bool:
+    return (not _VERNEINT.search(davor := text[:m.start()]) and not _ABNEIGUNG.search(davor)
+            and not _ALLERGIE.search(text[max(0, m.start() - 40):m.end() + 40]))
+
+
+def _mag(muster: re.Pattern, text: str) -> bool:
+    """Wie _sagt, aber „allergisch gegen Katzen“ und „Angst vor Hunden“ sind keine Vorliebe."""
+    return any(_ist_vorliebe(text, m) for m in muster.finditer(text))
+
+
+def widersprueche(text: str, ausschluesse: list[str]) -> list[str]:
+    """Stichwörter, die die KI sperrt, obwohl der Kunde sie mag. Sagt er an einer Stelle auch etwas
+    dagegen („Kerzen ja, aber keine mit Duft“), bleibt es still bei der Sperre."""
+    tags = []
+    for muster, tag, _ in _WUNSCH_IM_TEXT:
+        erwaehnungen = list(muster.finditer(text))
+        if ({f"thema:{tag}", f"wort:{tag}"} & set(ausschluesse) and erwaehnungen
+                and all(_ist_vorliebe(text, m) for m in erwaehnungen)):
+            tags.append(tag)
+    return tags
+
+
+def _name_ohne_emoji(tag: str) -> str:
+    return tag_label(tag).split(" ", 1)[-1]
+
+
+def rueckfrage_text(tags: list[str]) -> str | None:
+    if not tags:
+        return None
+    namen = [_name_ohne_emoji(t) for t in tags]
+    liste = namen[0] if len(namen) == 1 else f"{', '.join(namen[:-1])} und {namen[-1]}"
+    return f"Kurz nachgefragt: Darf ich auch Geschenke zum Thema {liste} vorschlagen?"
+
+
+def _ergaenze_wuensche(text: str, wuensche: dict[str, float], ausschluesse: list[str]) -> None:
+    treffer = [(tag, allgemeine) for muster, tag, allgemeine in _WUNSCH_IM_TEXT
+               if not {f"thema:{tag}", f"wort:{tag}"} & set(ausschluesse) and _mag(muster, text)]
+    # „Katzen und Pferde“: beide erben das Gewicht von „tiere“, nicht nur das erste.
+    erbe = {a: wuensche[a] for _, allgemeine in treffer for a in allgemeine
+            if a in wuensche and not _ALLGEMEIN_IM_TEXT[a].search(text)}
+    for tag, allgemeine in treffer:
+        wuensche[tag] = max([wuensche.get(tag, 1.0)] + [erbe.get(a, 0.0) for a in allgemeine])
+    for allgemein in erbe:
+        del wuensche[allgemein]
+    if "baby" not in wuensche and _sagt(_GEBURT, text):
+        wuensche["baby"] = 1.5  # der Anlass selbst – im Profiltest fehlte er ganz
+    if not MIT_BABY.isdisjoint(wuensche):
+        _setze(KINDERSACHEN, False, ausschluesse)
+
+
+def _aus_text(profil: Profil, text: str, ganzes_gespraech: bool = False) -> Profil:
     ausschluesse = [a.schluessel for a in profil.ausschluesse]
     for muster, wert in _ERNAEHRUNG_IM_TEXT:
         if _sagt(muster, text):
             _setze(f"ernaehrung:{wert}", True, ausschluesse)
+    abgesagt = {s for muster, schluessel in _AUSSCHLUSS_IM_TEXT if _sagt_ab(muster, text) for s in schluessel}
+    for s in sorted(abgesagt):
+        _setze(s, True, ausschluesse)
+    # „Keine Trikots“ macht die KI gern zu „keine Fanartikel“ – der BVB-Fan bekäme keinen BVB-Becher.
+    # Nur mit dem ganzen Gespräch: Beim Ändern kann der Ausschluss aus einer früheren Nachricht stammen.
+    if ganzes_gespraech and abgesagt & {"thema:mode", "wort:trikot"} and not _FANARTIKEL.search(text):
+        _setze("thema:fanartikel", False, ausschluesse)
+    wuensche = {w.tag: w.gewicht for w in profil.wuensche}
+    # Beim Ändern nicht: „Bitte die Katzen raus“ würde die gerade entfernte Katze wieder erraten.
+    if ganzes_gespraech:
+        _ergaenze_wuensche(text, wuensche, ausschluesse)
     gepruefte = [(muster, h) for muster, h in _HINWEIS_IM_TEXT if _sagt(muster, text)]
     for m in _WOHNORT.finditer(text):
         gepruefte.append((None, f"Wohnt in {m[1]}: Kurse und Erlebnisse nur in der Nähe"))
@@ -309,8 +484,7 @@ def _aus_text(profil: Profil, text: str) -> Profil:
         ausschluesse[:] = [s for s in ausschluesse if not (s.startswith(HINWEIS) and (
             thema in s.lower() or muster is not None and muster.search(s.removeprefix(HINWEIS))))]
     _ergaenze_hinweise([h for _, h in gepruefte], ausschluesse)
-    return _profil(profil.zusammenfassung, {w.tag: w.gewicht for w in profil.wuensche}, _ohne_diagnose(ausschluesse),
-                   profil.budget_max, profil.budget_min)
+    return _profil(profil.zusammenfassung, wuensche, _ohne_diagnose(ausschluesse), profil.budget_max, profil.budget_min)
 
 
 def _fan_hinweis(tag: str) -> str:
@@ -348,10 +522,10 @@ def bereinige_profil(roh: dict) -> Profil:
     wuensche = _wuensche(roh.get("wuensche"))
     ausschluesse = _ausschluss_schluessel(roh.get("ausschluesse"))
     _setze_kindersachen(_kindersachen_passen(roh, wuensche), wuensche, ausschluesse)
-    wuensche |= (namen := _namen(roh.get("namen")))
+    wuensche |= (namen := _ohne_doppelte_namen(_namen(roh.get("namen")), wuensche))
     _setze_person(roh, wuensche, ausschluesse)
     _setze_tierallergien(roh.get("tierallergien"), wuensche, ausschluesse)
-    _ergaenze_hinweise(roh.get("hinweise"), ausschluesse)
+    _ergaenze_hinweise(_nur_einschraenkungen(roh.get("hinweise")), ausschluesse)
     _ergaenze_hinweise([_fan_hinweis(n).removeprefix(HINWEIS) for n in namen], ausschluesse)
     return _profil(
         ohne_heikle_saetze(zusammenfassung)[:MAX_ZUSAMMENFASSUNG] if isinstance(zusammenfassung, str) else "",
@@ -371,7 +545,7 @@ def wende_aenderung_an(profil: Profil, roh: dict) -> Profil:
             if tag.startswith(NAME):
                 verwaist.add(_fan_hinweis(tag))
     wuensche.update(_wuensche(roh.get("neue_wuensche")))
-    wuensche |= (namen := _namen(roh.get("neue_namen")))
+    wuensche |= (namen := _ohne_doppelte_namen(_namen(roh.get("neue_namen")), wuensche))
 
     entfernt = set(_ausschluss_schluessel(roh.get("entfernte_ausschluesse"))) | verwaist
     ausschluesse = [a.schluessel for a in profil.ausschluesse if a.schluessel not in entfernt]
@@ -384,7 +558,7 @@ def wende_aenderung_an(profil: Profil, roh: dict) -> Profil:
     if passen or roh.get("hat_kind") is False:
         _setze_kindersachen(passen, wuensche, ausschluesse)
     _setze_person(roh, wuensche, ausschluesse)
-    _ergaenze_hinweise(roh.get("neue_hinweise"), ausschluesse)
+    _ergaenze_hinweise(_nur_einschraenkungen(roh.get("neue_hinweise")), ausschluesse)
     _ergaenze_hinweise([_fan_hinweis(n).removeprefix(HINWEIS) for n in namen], ausschluesse)
 
     budget = _geaendertes_budget(roh, "budget_max", profil.budget_max)
@@ -398,7 +572,10 @@ def wende_aenderung_an(profil: Profil, roh: dict) -> Profil:
 
 async def profil_aus_gespraech(nachrichten: list[ChatNachricht]) -> Profil:
     roh = await frage_json(SYSTEM_AUS_GESPRAECH, verlauf_text(nachrichten), max_tokens=1200)
-    return _aus_text(bereinige_profil(roh), "\n".join(n.text for n in nachrichten if n.rolle != "app"))
+    text = "\n".join(n.text for n in nachrichten if n.rolle != "app")
+    profil = _aus_text(bereinige_profil(roh), text, ganzes_gespraech=True)
+    profil.rueckfrage = rueckfrage_text(widersprueche(text, [a.schluessel for a in profil.ausschluesse]))
+    return profil
 
 
 def _inhalt(profil: Profil) -> tuple:
@@ -415,11 +592,23 @@ def _fuer_ki(profil: Profil) -> dict:
             "budget_min": profil.budget_min, "budget_max": profil.budget_max}
 
 
-async def profil_aendern(profil: Profil, anweisung: str) -> Profil:
-    nutzer = json.dumps({"profil": _fuer_ki(profil), "anweisung": anweisung}, ensure_ascii=False,
-                        separators=(",", ":"))
+async def profil_aendern(profil: Profil, anweisung: str, rueckfrage: str | None = None) -> Profil:
+    anfrage = {"profil": _fuer_ki(profil), "anweisung": anweisung}
+    if rueckfrage:
+        anfrage["rueckfrage"] = rueckfrage
     # Gegen das Profil nach leerer Antwort: Fällt dabei nur ein heikler Satz weg, ist das keine Änderung.
     basis = _inhalt(wende_aenderung_an(profil, {}))
-    roh = await frage_json(SYSTEM_AENDERN, nutzer, max_tokens=1200,
-                           brauchbar=lambda roh: _inhalt(wende_aenderung_an(profil, roh)) != basis)
-    return _aus_text(wende_aenderung_an(profil, roh), anweisung)
+    # Auf eine Rückfrage ist „nein“ eine gültige Antwort: Sonst probierte die Kette alle Modelle durch.
+    brauchbar = None if rueckfrage else lambda roh: _inhalt(wende_aenderung_an(profil, roh)) != basis
+    roh = await frage_json(SYSTEM_AENDERN, json.dumps(anfrage, ensure_ascii=False, separators=(",", ":")),
+                           max_tokens=1200, brauchbar=brauchbar)
+    neu = _aus_text(wende_aenderung_an(profil, roh), anweisung)
+    if not rueckfrage:
+        return neu
+    wuensche = {w.tag: w.gewicht for w in neu.wuensche}
+    ausschluesse = [a.schluessel for a in neu.ausschluesse]
+    for _, tag, _ in _WUNSCH_IM_TEXT:  # freigegeben heißt: Der Kunde mag es, also wird es ein Wunsch
+        gefragt = re.search(rf"\b{re.escape(_name_ohne_emoji(tag))}\b", rueckfrage)
+        if gefragt and not {f"thema:{tag}", f"wort:{tag}"} & set(ausschluesse):
+            wuensche.setdefault(tag, 1.0)
+    return _profil(neu.zusammenfassung, wuensche, ausschluesse, neu.budget_max, neu.budget_min)

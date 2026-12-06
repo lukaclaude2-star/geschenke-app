@@ -8,8 +8,9 @@ from app.modelle import KatalogProdukt
 
 
 def zeigbar(katalog: list[KatalogProdukt]) -> list[KatalogProdukt]:
-    """Nur Produkte mit ausreichender Geschenk-Note (Ramsch-Filter Stufe 2)."""
-    return [p for p in katalog if p.note >= settings.min_note]
+    """Nur Produkte mit ausreichender Geschenk-Note (Ramsch-Filter Stufe 2) – ohne Werbeartikel,
+    die es erst ab 300 Stück mit Firmenlogo gibt."""
+    return [p for p in katalog if p.note >= settings.min_note and "/werbeartikel/" not in p.link]
 
 
 def _eintraege(datei: Path):

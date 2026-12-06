@@ -285,6 +285,32 @@ def test_nichts_fuer_erwachsene_unter_18(titel_):
     assert ist_ausgeschlossen(produkt("a", titel=titel_), aus("zielgruppe:unter_18"))
 
 
+@pytest.mark.parametrize("beschreibung", [
+    "The Pawn's Revenge – 3rd Season 2 dramatischer Boys Love Thriller ab 18 – die dritte Season",
+    "It Starts From the Inside Yaoi-Einzelband über einen Boss",
+    "Eine humorvolle Office-Romance mit viel Erotik und einer Priese Humor!",
+    "Erotisches Fotoshooting in Hamburg ab 69,90€",
+    "Altersempfehlung: 18+ Jahre. Achtung, nicht geeignet für Kinder",
+    "Der Film ist freigegeben ab FSK 18",
+    "Ergänze dein sexy Dessous-Set mit diesen Stay-ups!",
+])
+def test_nichts_fuer_erwachsene_unter_18_laut_beschreibung(beschreibung):
+    assert ist_ausgeschlossen(produkt("a", beschreibung=beschreibung), aus("zielgruppe:unter_18"))
+
+
+@pytest.mark.parametrize("beschreibung", [
+    "Das Soundbuch lädt Kinder ab 18 Monaten zum Mitmachen ein",
+    "Gewebte Brücken und Teppiche mit Bordüre - ab 18.99 EUR | Gratis-Versand",
+    "Adventsleuchter in Handarbeit aus dem Erzgebirge - ab 189.99 EUR",
+    "Der Gutschein ist ab 18 € erhältlich",
+    "Komplettes Futter für Legehennen ab 18 Wochen",
+    "Vorteile: Tackle Porn Versatile Stripper, leichte Spinnrute",
+    "Ein Teil des Erlöses geht an eine Stiftung gegen sexuellen Missbrauch",
+])
+def test_ab_18_monate_und_preise_bleiben_unter_18(beschreibung):
+    assert not ist_ausgeschlossen(produkt("a", beschreibung=beschreibung), aus("zielgruppe:unter_18"))
+
+
 @pytest.mark.parametrize("text", [
     "Sie ist nicht mehr Veganerin",
     "Er ist kein Vegetarier",

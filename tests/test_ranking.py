@@ -57,9 +57,10 @@ def test_nicht_ausgeschlossen():
     assert not ist_ausgeschlossen(produkt("a"), aus("farbe:schwarz", "wort:katze"))
 
 
-def test_bewerte_summiert_gewichte_und_persoenlich():
+def test_bewerte_summiert_gewichte_ohne_persoenlich_bonus():
+    # „Persönlich“ entscheidet nur Gleichstände (siehe test_auswahl_mischung).
     p = produkt("a", themen=["garten", "krimis"], persoenlich=True)
-    assert bewerte(p, profil((("garten", 1.0), ("krimis", 0.5)))) == 1.7
+    assert bewerte(p, profil((("garten", 1.0), ("krimis", 0.5)))) == 1.5
 
 
 def test_ausschluss_gilt_auch_fuer_schwache_treffer():

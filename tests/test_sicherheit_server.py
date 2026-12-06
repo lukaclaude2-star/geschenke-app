@@ -308,7 +308,7 @@ def test_kaputtes_json_spiegelt_nichts(client, auth):
 
 
 def test_validierungsfehler_in_der_route_ohne_text_im_log(client, auth, monkeypatch, caplog):
-    async def zu_viele(_profil, anweisung):
+    async def zu_viele(_profil, anweisung, _rueckfrage=None):
         viele = [{"schluessel": f"wort:w{i}", "label": anweisung} for i in range(31)]
         return Profil(zusammenfassung=anweisung, wuensche=[], ausschluesse=viele)
     monkeypatch.setattr(main, "profil_aendern", zu_viele)

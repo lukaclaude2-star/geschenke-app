@@ -70,6 +70,30 @@ final class GeschenkeAPITests: XCTestCase {
         XCTAssertEqual(try body(t.anfragen[1])["anweisung"] as? String, "hat jetzt einen Hund")
     }
 
+    func testProfilMitRueckfrage() async throws {
+        let frage = "Kurz nachgefragt: Darf ich auch Geschenke zum Thema Kerzen vorschlagen?"
+        let mit = #"{"zusammenfassung":"","wuensche":[],"ausschluesse":[],"budget_max":null,"rueckfrage":"\#(frage)"}"#
+        let mitFrage = try await api(FakeTransport(json: mit)).profilAusGespraech([])
+        XCTAssertEqual(mitFrage.rueckfrage, frage)
+        let ohne = #"{"zusammenfassung":"","wuensche":[],"ausschluesse":[],"budget_max":null}"#
+        let ohneFrage = try await api(FakeTransport(json: ohne)).profilAusGespraech([])
+        XCTAssertNil(ohneFrage.rueckfrage)
+    }
+
+    func testRueckfrageGehtMitDerAntwortRaus() async throws {
+        let t = FakeTransport(json: #"{"zusammenfassung":"","wuensche":[],"ausschluesse":[],"budget_max":null}"#)
+        _ = try await api(t).profilAendern(testProfil(), anweisung: "Ja, gern", rueckfrage: "Darf ich?")
+        XCTAssertEqual(try body(t.anfragen[0])["rueckfrage"] as? String, "Darf ich?")
+    }
+
+    func testOhneRueckfrageKeinFeld() async throws {
+        let t = FakeTransport(json: #"{"zusammenfassung":"","wuensche":[],"ausschluesse":[],"budget_max":null}"#)
+        _ = try await api(t).profilAendern(testProfil(), anweisung: "hat jetzt einen Hund")
+        let b = try body(t.anfragen[0])
+        XCTAssertNil(b["rueckfrage"])
+        XCTAssertNil((b["profil"] as! [String: Any])["rueckfrage"])
+    }
+
     func testTransportFehlerWirdNichtErreichbar() async {
         let t = FakeTransport()
         t.antwort = .failure(URLError(.timedOut))
