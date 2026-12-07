@@ -1,5 +1,5 @@
 {
-  "stand": "02.12.2026",
+  "stand": "07.12.2026",
   "angaben": {
     "name": "[Vor- und Nachname]",
     "strasse": "[Straße und Hausnummer]",
@@ -76,7 +76,7 @@
             "- Beim Start: eine kurze Statusabfrage, ob der Server wach ist. Dabei fallen nur technische Verbindungsdaten an.",
             "- Im Gespräch: deine Antworten und die bisherigen Fragen, damit die nächste Frage passt.",
             "- Für Vorschläge: die Beschreibung der Person, also Zusammenfassung, Wünsche (mit dem, was die App beim Wischen gelernt hat), Ausschlüsse und Budget, dazu die Liste schon gesehener Vorschläge.",
-            "Nicht übertragen werden: der Name, unter dem du eine Person speicherst, der Geburtstag, die Merkliste und jede Geräte- oder Werbekennung.",
+            "Nicht übertragen werden: der Name, unter dem du eine Person speicherst, der Geburtstag, die Merkliste und keine Werbekennung. Zum Schutz vor Missbrauch schickt die App eine zufällige Kennung ihres Schlüssels mit (siehe „Schutz vor Missbrauch“).",
             "Der Server verarbeitet die Anfrage im Arbeitsspeicher und verwirft sie danach. Es gibt keine Datenbank mit Gesprächen oder Profilen.",
             "Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO: Du möchtest Geschenkvorschläge, und dafür ist die Verarbeitung nötig. Für Angaben über die beschenkte Person gilt der nächste Abschnitt."
           ]
@@ -92,7 +92,7 @@
             "- Die KI fragt im Gespräch nie nach Krankheiten, Diagnosen, Behinderungen, Religion oder Glauben.",
             "- Die App ist darauf ausgelegt, keine Diagnosen im Profil zu speichern, sondern nur ihre Folge fürs Geschenk: Aus „hat Diabetes“ wird „kein Zucker“, aus „hat Arthrose“ wird „Hände eingeschränkt: nichts Fummeliges“. Dazu ist die KI angewiesen, und steht trotzdem eine bekannte Diagnose vor einem Hinweis („Diabetes: kein Zucker“), streicht die App sie. Eine KI kann sich aber irren. Was gespeichert ist, siehst du bei der Person.",
             "- Solche Folgen und Ausschlüsse wie „nichts mit Nüssen“ oder „kein Schwein und Alkohol“ können trotzdem etwas über Gesundheit oder Glauben verraten. Sie bleiben, weil die App sonst Unpassendes zeigen könnte.",
-            "- Schreibst du trotzdem eine Diagnose oder den Glauben einer Person ins Gespräch, geht dieser Text nur zur Verarbeitung über unseren Server an Groq. Unser Server speichert ihn nicht, Groq kann ihn bis zu 30 Tage protokollieren (siehe unten).",
+            "- Schreibst du trotzdem eine Diagnose oder den Glauben einer Person ins Gespräch, geht dieser Text nur zur Verarbeitung über unseren Server an Groq. Weder unser Server noch Groq speichern ihn (siehe unten).",
             "Rechtsgrundlage für Angaben über die beschenkte Person ist Art. 6 Abs. 1 lit. f DSGVO. Dein und unser berechtigtes Interesse sind passende Vorschläge. Die Person schützen wir, indem der Name, unter dem du sie speicherst, auf deinem iPhone bleibt, unser Server nichts speichert und nur die Beschreibung weitergeht. Selbst informieren können wir sie nicht, weil wir nicht wissen, wer sie ist (Art. 14 Abs. 5 lit. b DSGVO).",
             "Bitte gib nur ein, was für das Geschenk wirklich nötig ist. Im Gespräch fragt die App nicht nach dem Namen der Person, schreib ihn bitte auch nicht hinein. Ein Spitzname wie „Oma“ reicht."
           ]
@@ -101,7 +101,7 @@
           "ueberschrift": "KI-Dienst Groq",
           "absaetze": [
             "Gesprächsfragen, Profile und Ideenkarten erzeugt ein Sprachmodell. Dafür schickt unser Server den Text der Anfrage an Groq, Inc., USA ([Datenschutz bei Groq](https://groq.com/privacy-policy)). Groq erfährt dabei nicht, von welchem Gerät die Anfrage kommt.",
-            "Groq speichert Anfragen nach eigenen Angaben standardmäßig nicht. Zur Fehlersuche und zur Abwehr von Missbrauch kann Groq Ein- und Ausgaben bis zu 30 Tage protokollieren. Die Daten liegen dann in den USA.",
+            "Für unser Konto ist bei Groq „Zero Data Retention“ eingeschaltet: Groq verarbeitet die Anfrage nur, um die Antwort zu erzeugen, und speichert Ein- und Ausgaben nicht.",
             "Die Übermittlung in die USA stützt sich auf die Standardvertragsklauseln der EU-Kommission (Art. 46 Abs. 2 lit. c DSGVO), die Groq in seinem Auftragsverarbeitungsvertrag vorsieht.",
             "Bitte schreib keine vollständigen Namen, Adressen, Telefonnummern oder Angaben zur Gesundheit in das Gespräch. Für gute Vorschläge reicht zum Beispiel „meine Oma, 70, gärtnert gern“."
           ]
@@ -160,7 +160,7 @@
           "absaetze": [
             "- Unser Server: keine dauerhafte Speicherung von Gesprächen oder Profilen.",
             "- Zähler gegen Missbrauch: höchstens ein Tag, nur im Arbeitsspeicher.",
-            "- Groq: siehe oben, höchstens 30 Tage.",
+            "- Groq: keine Speicherung (Zero Data Retention, siehe oben).",
             "- Render: technische Protokolle 7 Tage (kostenloser Tarif, siehe oben).",
             "- Cloudflare: nur so lange, wie Weiterleitung und Schutz vor Angriffen es erfordern, nach den Regeln von Render und Cloudflare.",
             "- E-Mails an uns: bis deine Anfrage erledigt ist, außer eine gesetzliche Pflicht verlangt mehr.",

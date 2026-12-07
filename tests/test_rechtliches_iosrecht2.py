@@ -40,7 +40,7 @@ def test_name_der_person_ohne_absolutes_versprechen():
 def test_besonders_geschuetzte_daten_ehrlich_beschrieben():
     text = _beschenkte_person()
     for pflicht in ("Art. 9 DSGVO", "nie nach Krankheiten", "keine Diagnosen im Profil zu speichern",
-                    "Eine KI kann sich aber irren", "nur zur Verarbeitung", "30 Tage"):
+                    "Eine KI kann sich aber irren", "nur zur Verarbeitung", "noch Groq speichern"):
         assert pflicht in text, pflicht
     # Keine Ausnahme nach Art. 9 Abs. 2 behaupten, die nicht geprüft ist.
     assert "Art. 9 Abs. 2" not in json.dumps(_roh(), ensure_ascii=False)

@@ -68,7 +68,7 @@ def test_cloudflare_logs_und_email_kontakt():
     assert "Kontakt per E-Mail" in abschnitte
     assert "Art. 6 Abs. 1 lit. f" in abschnitte["Kontakt per E-Mail"]
     speicherdauer = abschnitte["Speicherdauer"]
-    for dienst in ("Render", "Cloudflare", "E-Mail", "30 Tage"):
+    for dienst in ("Render", "Cloudflare", "E-Mail", "Zero Data Retention"):
         assert dienst in speicherdauer, dienst
 
 
@@ -81,8 +81,10 @@ def test_zustimmung_ist_keine_einwilligung_lit_a():
 
 
 def test_app_und_erklaerung_nennen_dieselbe_groq_frist():
-    assert "30 Tage" in _swift(APP / "KiEinwilligungView.swift")
-    assert "30 Tage" in _abschnitte("datenschutz")["KI-Dienst Groq"]
+    # Seit Zero Data Retention (07.12.2026) speichert Groq nichts, beide Texte müssen das sagen.
+    assert "noch Groq speichern" in _swift(APP / "KiEinwilligungView.swift")
+    groq = _abschnitte("datenschutz")["KI-Dienst Groq"]
+    assert "Zero Data Retention" in groq and "30 Tage" not in groq
 
 
 def test_neuer_zustimmungstext_fragt_erneut():
