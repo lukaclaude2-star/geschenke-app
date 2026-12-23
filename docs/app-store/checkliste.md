@@ -24,8 +24,8 @@ Quellen: `recherche.md`. Prüfen, was automatisch prüfbar ist:
 - [ ] Name, Straße, PLZ und Ort, E-Mail, Telefon → `rechtliches/rechtliches.json` (Abschnitt
       `angaben`). Die Webseiten zeigen sie nach dem nächsten Render-Deploy, die App erst mit dem
       nächsten App-Build (die Texte liegen offline in der App).
-- [ ] Hast du eine **Wirtschafts-Identifikationsnummer** oder **USt-IdNr.**: ins Impressum
-      (als Kleinunternehmer meist keine USt-IdNr.).
+- [x] **USt-IdNr.** ins Impressum: seit 23.12.2026, als `ust_idnr` in `IMPRESSUM_JSON`
+      (Render und GitHub-Secret). Die Steuernummer gehört nicht hinein.
 
 ## 3. Groq (2 Minuten, kostenlos)
 
