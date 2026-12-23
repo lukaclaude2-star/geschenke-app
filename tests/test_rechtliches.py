@@ -45,6 +45,13 @@ def test_impressum_nach_ddg(client):
     assert "Verbraucherschlichtungsstelle" in text
 
 
+def test_impressum_nennt_die_ust_idnr():
+    # § 5 Abs. 1 Nr. 6 DDG: Wer eine USt-IdNr. hat, muss sie im Impressum nennen.
+    from app.rechtliches import mit_impressum
+    html = seite("impressum", mit_impressum(lade_texte(), '{"ust_idnr": "DE000000000"}'))
+    assert "Umsatzsteuer-Identifikationsnummer gemäß § 27a UStG: DE000000000" in html
+
+
 def test_nutzung_erklaert_reihenfolge_und_anzeige(client):
     text = client.get("/nutzung").text
     for pflicht in ("Provision", "Anzeige", "Reihenfolge", "MwSt.", "Versand", "KI"):

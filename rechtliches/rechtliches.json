@@ -5,7 +5,8 @@
     "strasse": "[Straße und Hausnummer]",
     "plz_ort": "[PLZ und Ort]",
     "email": "[E-Mail-Adresse]",
-    "telefon": "[Telefonnummer]"
+    "telefon": "[Telefonnummer]",
+    "ust_idnr": "[USt-IdNr.]"
   },
   "dokumente": [
     {
@@ -26,6 +27,12 @@
           "absaetze": [
             "E-Mail: [{{email}}](mailto:{{email}})",
             "Telefon: {{telefon}}"
+          ]
+        },
+        {
+          "ueberschrift": "Umsatzsteuer-ID",
+          "absaetze": [
+            "Umsatzsteuer-Identifikationsnummer gemäß § 27a UStG: {{ust_idnr}}"
           ]
         },
         {
